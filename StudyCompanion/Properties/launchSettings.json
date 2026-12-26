@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "StudyCompanion (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "StudyCompanion (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
