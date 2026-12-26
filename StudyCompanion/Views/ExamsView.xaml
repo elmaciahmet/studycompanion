@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="StudyCompanion.Views.ExamsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="16" Padding="0,0,4,16">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Grid.Column="0" Spacing="2">
+                    <TextBlock x:Name="TxtSemesterHeader" Text="Prüfungen" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="Automatisch auf das aktuelle Semester gefiltert (ältere Semester fließen in die ECTS-Berechnung ein)." Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.72" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="MOSES im Browser" VerticalAlignment="Center" Click="BtnOpenMoses_Click" />
+            </Grid>
+
+            <!-- Registered exams -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Angemeldete Prüfungen (aktuelles Semester)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <StackPanel x:Name="PnlRegistered" Spacing="8" />
+            </StackPanel>
+
+            <!-- Unregistered exams discovered in current ISIS courses -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Noch anzumeldende Prüfungen (aus aktuellen ISIS-Kursen)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <StackPanel x:Name="PnlUnregistered" Spacing="8" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

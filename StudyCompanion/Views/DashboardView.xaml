@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="StudyCompanion.Views.DashboardView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="14" Padding="0,0,4,16">
+
+            <!-- 4 KPI Cards -->
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+                <StackPanel Grid.Column="0" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,12" Spacing="4">
+                    <TextBlock Text="Nächste Vorlesung" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                    <TextBlock x:Name="TxtKpiNextTitle" Text="Keine Termine" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="TxtKpiNextMeta" Text="—" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" TextTrimming="CharacterEllipsis" />
+                    <ProgressBar x:Name="PrgNextLecture" Value="0" Maximum="100" Foreground="#C50E1F" />
+                    <TextBlock x:Name="TxtLectureCountdown" Text="—" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,12" Spacing="4">
+                    <TextBlock Text="Abgaben &amp; Aufgaben" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                    <TextBlock x:Name="TxtKpiAssignmentsCount" Text="0 offen" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Name="TxtKpiAssignmentsNext" Text="Keine Fristen" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,12" Spacing="4">
+                    <TextBlock Text="Prüfungen (akt. Semester)" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                    <TextBlock x:Name="TxtKpiExamsCount" Text="0 angemeldet" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Name="TxtKpiExamsNext" Text="—" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="3" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,12" Spacing="4">
+                    <TextBlock Text="TU-Webmail" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                    <TextBlock x:Name="TxtKpiMailCount" Text="0 ungelesen" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Name="TxtKpiMailLatest" Text="—" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Compact ECTS Banner -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,10">
+                <StackPanel Grid.Column="0" Spacing="5">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Text="ECTS-Fortschritt (Prototyp)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Name="TxtEctsSummary" Grid.Column="1" Text="0 / 180 LP" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.85" />
+                    </Grid>
+                    <ProgressBar x:Name="PrgEcts" Value="0" Maximum="100" Foreground="#C50E1F" />
+                    <TextBlock x:Name="TxtEctsMeta" Text="Noch 180 LP übrig" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="ECTS-Rechner" VerticalAlignment="Center" Click="BtnOpenEcts_Click" />
+            </Grid>
+
+            <!-- 2-Column Main Summary Cards -->
+            <Grid ColumnDefinitions="6*,5*" ColumnSpacing="14">
+                <StackPanel Grid.Column="0" Spacing="12">
+                    <StackPanel Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,12" Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" Text="Anstehende Termine" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="Wochenplan" Click="BtnOpenTimetable_Click" />
+                        </Grid>
+                        <StackPanel x:Name="PnlTimetable" Spacing="6" />
+                    </StackPanel>
+
+                    <StackPanel Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,12" Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" Text="Anstehende Abgaben (ISIS)" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="Alle" Click="BtnOpenAssignments_Click" />
+                        </Grid>
+                        <StackPanel x:Name="PnlAssignments" Spacing="6" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="12">
+                    <StackPanel Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,12" Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock x:Name="TxtExamsHeader" Grid.Column="0" Text="Prüfungen" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="Details" Click="BtnOpenExams_Click" />
+                        </Grid>
+                        <StackPanel x:Name="PnlExams" Spacing="6" />
+                    </StackPanel>
+
+                    <StackPanel Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,12" Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" Text="Dokumente &amp; PDFs" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="PDF-Viewer" Click="BtnOpenDocuments_Click" />
+                        </Grid>
+                        <StackPanel x:Name="PnlDocuments" Spacing="6" />
+                    </StackPanel>
+
+                    <StackPanel Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,12" Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" Text="TU-Webmail" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="Postfach" Click="BtnOpenWebmail_Click" />
+                        </Grid>
+                        <StackPanel x:Name="PnlWebmail" Spacing="6" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

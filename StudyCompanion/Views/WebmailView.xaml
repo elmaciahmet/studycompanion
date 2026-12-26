@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="StudyCompanion.Views.WebmailView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid ColumnDefinitions="2*,3*" ColumnSpacing="14">
+        <Grid Grid.Column="0" RowDefinitions="Auto,*" RowSpacing="8">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="TxtInboxHeader" Grid.Column="0" Text="Posteingang" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="Browser" Click="BtnOpenBrowser_Click" />
+            </Grid>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="PnlMailList" Spacing="6" Padding="0,0,4,12" />
+            </ScrollViewer>
+        </Grid>
+
+        <Border Grid.Column="1" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="18,16">
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+                <StackPanel Grid.Row="0" Spacing="4">
+                    <TextBlock x:Name="TxtSubject" Text="E-Mail auswählen" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="TxtFrom" Text="" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap" />
+                    <TextBlock x:Name="TxtDate" Text="" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.65" />
+                </StackPanel>
+
+                <Border Grid.Row="1" Height="1" Background="#303440" />
+
+                <Grid Grid.Row="2">
+                    <ScrollViewer x:Name="ScrlBody" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                        <TextBlock x:Name="TxtBody" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontSize="13" LineHeight="20" />
+                    </ScrollViewer>
+                    <StackPanel x:Name="PnlState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                        <ProgressRing x:Name="PrgLoading" Width="26" Height="26" IsActive="False" Visibility="Collapsed" />
+                        <TextBlock x:Name="TxtState" Text="Wähle links eine E-Mail aus, um sie vollständig in der App zu lesen." Opacity="0.7" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="320" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
+

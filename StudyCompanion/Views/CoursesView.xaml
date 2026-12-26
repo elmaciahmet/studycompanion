@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="StudyCompanion.Views.CoursesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid ColumnDefinitions="2*,3*" ColumnSpacing="14">
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="PnlCourseList" Spacing="8" Padding="0,0,4,12" />
+        </ScrollViewer>
+
+        <Border Grid.Column="1" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="18,16">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="PnlCourseDetail" Spacing="10">
+                    <TextBlock Text="Wähle links einen Kurs aus, um Details, Prüfungsinfos und Dokumente direkt in der App anzuzeigen." Opacity="0.7" TextWrapping="Wrap" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>
+
