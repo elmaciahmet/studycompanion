@@ -10,14 +10,14 @@
 
   <Identity
     Name="StudyCompanion.TUBerlin"
-    Publisher="CN=Hunde"
-    Version="1.0.0.0" />
+    Publisher="CN=Ahmet Elmaci"
+    Version="1.0.1.0" />
 
   <mp:PhoneIdentity PhoneProductId="f391c1db-fdf7-4558-9e90-70a91c61cd0d" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
     <DisplayName>TU Companion</DisplayName>
-    <PublisherDisplayName>Hunde</PublisherDisplayName>
+    <PublisherDisplayName>Ahmet Elmaci</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <uap10:PackageIntegrity>
       <uap10:Content Enforcement="on"/>

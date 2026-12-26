@@ -24,6 +24,7 @@ namespace StudyCompanion
         private readonly DispatcherQueue _dispatcherQueue;
         private readonly TuSyncCoordinator _coordinator = new();
         private readonly NavigationHistory _navHistory = new();
+        private readonly BackdropHelper _backdropHelper = new();
         private readonly DispatcherQueueTimer _autoSyncTimer;
         private readonly DispatcherQueueTimer _countdownTimer;
 
@@ -68,9 +69,16 @@ namespace StudyCompanion
 
             InitializeComponent();
 
+            // Apply saved theme & navigation mode synchronously BEFORE first paint
+            UiPreferences savedPrefs = _coordinator.LoadUiPreferencesSync();
+            ApplyTheme(savedPrefs.Theme);
+            ApplyNavigationMode(savedPrefs.NavigationMode);
+
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
             AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+
+            _backdropHelper.Attach(this, RootGrid);
 
             string appIconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
             if (File.Exists(appIconPath))
@@ -86,8 +94,6 @@ namespace StudyCompanion
                 AppWindow.Changed += (_, _) => AdjustNavigationViewMargin();
             }
 
-            RootGrid.ActualThemeChanged += (_, _) =>
-                TitleBarHelper.ApplySystemThemeToCaptionButtons(this, RootGrid.ActualTheme);
             RootGrid.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(RootGrid_PointerPressed), handledEventsToo: true);
 
             TryLoadCustomTuLogo();
@@ -100,6 +106,7 @@ namespace StudyCompanion
                 _countdownTimer.Stop();
                 _syncCts?.Cancel();
                 _syncCts?.Dispose();
+                _backdropHelper.Dispose();
                 _coordinator.Dispose();
             };
 
@@ -108,7 +115,7 @@ namespace StudyCompanion
 
         private void RootGrid_Loaded(object sender, RoutedEventArgs e)
         {
-            TitleBarHelper.ApplySystemThemeToCaptionButtons(this, RootGrid.ActualTheme);
+            _backdropHelper.UpdateTheme(RootGrid.ActualTheme);
         }
 
         // Workaround from WinUI-Gallery for WinUI issue #9934 (seamless TitleBar -> NavigationView border)
@@ -181,7 +188,7 @@ namespace StudyCompanion
                 "Light" => ElementTheme.Light,
                 _ => ElementTheme.Default
             };
-            TitleBarHelper.ApplySystemThemeToCaptionButtons(this, RootGrid.ActualTheme);
+            _backdropHelper.UpdateTheme(RootGrid.ActualTheme);
         }
 
         private string GetCurrentThemeString() => RootGrid.RequestedTheme switch

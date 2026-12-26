@@ -44,18 +44,9 @@ namespace StudyCompanion.Views
                 string tag = course.IsCurrentSemester ? "Aktuelles Semester" : "Älteres Semester";
                 content.Children.Add(UiFactory.CreateCaptionText($"{course.ShortName} • {tag}"));
 
-                Button btn = new()
-                {
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Background = UiFactory.GetThemeBrush("CardBackgroundFillColorDefaultBrush"),
-                    BorderBrush = course.IsCurrentSemester
-                        ? UiFactory.GetThemeBrush("AccentFillColorDefaultBrush")
-                        : UiFactory.GetThemeBrush("CardStrokeColorDefaultBrush"),
-                    BorderThickness = new Thickness(course.IsCurrentSemester ? 2 : 1, 1, 1, 1),
-                    Padding = new Thickness(12, 10, 12, 10),
-                    Content = content
-                };
+                Button btn = UiFactory.CreateListCardButton(
+                    content,
+                    course.IsCurrentSemester ? "ListCardAccentButtonStyle" : "ListCardButtonStyle");
                 btn.Click += (_, _) => ShowCourseDetail(course);
                 PnlCourseList.Children.Add(btn);
             }

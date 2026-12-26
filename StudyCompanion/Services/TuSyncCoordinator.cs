@@ -278,11 +278,20 @@ namespace StudyCompanion.Services
             }
         }
 
+        public UiPreferences LoadUiPreferencesSync() => _store.LoadUiPreferencesSync();
+
         public async Task SaveUiPreferencesAsync(string theme, string navigationMode)
         {
+            UiPreferences prefs = new()
+            {
+                Theme = string.IsNullOrWhiteSpace(theme) ? "Default" : theme,
+                NavigationMode = string.IsNullOrWhiteSpace(navigationMode) ? "Left" : navigationMode
+            };
+            await _store.SaveUiPreferencesAsync(prefs).ConfigureAwait(false);
+
             if (_currentCredentials is null) return;
-            _currentCredentials.PreferredTheme = string.IsNullOrWhiteSpace(theme) ? "Default" : theme;
-            _currentCredentials.PreferredNavigationMode = string.IsNullOrWhiteSpace(navigationMode) ? "Left" : navigationMode;
+            _currentCredentials.PreferredTheme = prefs.Theme;
+            _currentCredentials.PreferredNavigationMode = prefs.NavigationMode;
             if (_currentCredentials.RememberCredentials)
             {
                 await _store.SaveCredentialsAsync(_currentCredentials).ConfigureAwait(false);

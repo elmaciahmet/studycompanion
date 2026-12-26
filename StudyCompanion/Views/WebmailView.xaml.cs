@@ -60,18 +60,9 @@ namespace StudyCompanion.Views
                 Grid.SetColumn(text, 1);
                 row.Children.Add(text);
 
-                Button btn = new()
-                {
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Background = UiFactory.GetThemeBrush("CardBackgroundFillColorDefaultBrush"),
-                    BorderBrush = mail.IsUnread
-                        ? UiFactory.GetThemeBrush("AccentFillColorDefaultBrush")
-                        : UiFactory.GetThemeBrush("CardStrokeColorDefaultBrush"),
-                    BorderThickness = new Thickness(mail.IsUnread ? 2 : 1, 1, 1, 1),
-                    Padding = new Thickness(12, 8, 12, 8),
-                    Content = row
-                };
+                Button btn = UiFactory.CreateListCardButton(
+                    row,
+                    mail.IsUnread ? "ListCardAccentButtonStyle" : "ListCardButtonStyle");
                 btn.Click += async (_, _) => await OpenMailAsync(mail);
                 PnlMailList.Children.Add(btn);
             }

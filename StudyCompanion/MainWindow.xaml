@@ -6,10 +6,6 @@
     xmlns:views="using:StudyCompanion.Views"
     Title="TU Companion">
 
-    <Window.SystemBackdrop>
-        <MicaBackdrop />
-    </Window.SystemBackdrop>
-
     <Grid
         x:Name="RootGrid"
         KeyboardAcceleratorPlacementMode="Hidden"

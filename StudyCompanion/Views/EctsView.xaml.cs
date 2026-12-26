@@ -79,11 +79,7 @@ namespace StudyCompanion.Views
             {
                 Grid row = new()
                 {
-                    Background = UiFactory.GetThemeBrush("CardBackgroundFillColorDefaultBrush"),
-                    BorderBrush = UiFactory.GetThemeBrush("CardStrokeColorDefaultBrush"),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(14, 10, 14, 10),
+                    Style = UiFactory.GetStyle("EctsRowGridStyle"),
                     ColumnSpacing = 10
                 };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

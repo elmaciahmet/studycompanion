@@ -65,6 +65,7 @@ namespace StudyCompanion.Models
     [JsonSerializable(typeof(List<StoredCookie>))]
     [JsonSerializable(typeof(Dictionary<string, int>))]
     [JsonSerializable(typeof(EctsPlanData))]
+    [JsonSerializable(typeof(UiPreferences))]
     [JsonSerializable(typeof(MoodleAjaxRequest<EnrolledCoursesArgs>[]))]
     [JsonSerializable(typeof(MoodleAjaxRequest<ActionEventsArgs>[]))]
     [JsonSerializable(typeof(MoodleAjaxRequest<UpcomingViewArgs>[]))]

@@ -76,7 +76,7 @@ namespace StudyCompanion.Views
             Grid.SetColumn(titleStack, 0);
             top.Children.Add(titleStack);
 
-            Border badge = UiFactory.CreateBadge("Angemeldet", "SystemFillColorSuccessBackgroundBrush", "SystemFillColorSuccessBrush");
+            Border badge = UiFactory.CreateBadge("Angemeldet", "Success");
             Grid.SetColumn(badge, 1);
             top.Children.Add(badge);
             card.Children.Add(top);
@@ -108,7 +108,7 @@ namespace StudyCompanion.Views
             Grid.SetColumn(titleStack, 0);
             top.Children.Add(titleStack);
 
-            Border badge = UiFactory.CreateBadge("Nicht angemeldet", "SystemFillColorCautionBackgroundBrush", "SystemFillColorCautionBrush");
+            Border badge = UiFactory.CreateBadge("Nicht angemeldet", "Caution");
             Grid.SetColumn(badge, 1);
             top.Children.Add(badge);
             card.Children.Add(top);
@@ -141,8 +141,7 @@ namespace StudyCompanion.Views
             box.Children.Add(new TextBlock
             {
                 Text = label,
-                FontSize = 11,
-                Foreground = UiFactory.GetThemeBrush("TextFillColorSecondaryBrush")
+                Style = UiFactory.GetStyle("SecondaryCaptionTextBlockStyle")
             });
             box.Children.Add(new TextBlock { Text = value, FontSize = 12, TextWrapping = TextWrapping.Wrap });
             Grid.SetColumn(box, col);

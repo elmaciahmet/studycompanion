@@ -1,84 +1,51 @@
-using System;
-using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Windows.UI;
 
 namespace StudyCompanion.Helpers
 {
     public static class UiFactory
     {
-        public static Brush GetThemeBrush(string resourceKey, string fallbackHex = "#808080")
+        public static Style? GetStyle(string key)
         {
-            if (Application.Current?.Resources is ResourceDictionary dict &&
-                dict.TryGetValue(resourceKey, out object value) &&
-                value is Brush brush)
-            {
-                return brush;
-            }
-
-            return CreateBrush(fallbackHex);
+            return Application.Current?.Resources is ResourceDictionary dict &&
+                   dict.TryGetValue(key, out object value) &&
+                   value is Style style
+                ? style
+                : null;
         }
 
-        public static SolidColorBrush CreateBrush(string hex)
+        public static FontIcon CreateFontIcon(string glyph, double fontSize = 16)
         {
-            string clean = hex.TrimStart('#');
-            if (clean.Length == 8)
-            {
-                byte a = Convert.ToByte(clean[0..2], 16);
-                byte r = Convert.ToByte(clean[2..4], 16);
-                byte g = Convert.ToByte(clean[4..6], 16);
-                byte b = Convert.ToByte(clean[6..8], 16);
-                return new SolidColorBrush(Color.FromArgb(a, r, g, b));
-            }
-            else
-            {
-                byte r = Convert.ToByte(clean[0..2], 16);
-                byte g = Convert.ToByte(clean[2..4], 16);
-                byte b = Convert.ToByte(clean[4..6], 16);
-                return new SolidColorBrush(Color.FromArgb(255, r, g, b));
-            }
-        }
-
-        public static FontIcon CreateFontIcon(string glyph, double fontSize = 16, Brush? foreground = null)
-        {
-            FontIcon icon = new()
+            return new FontIcon
             {
                 Glyph = glyph,
                 FontSize = fontSize
             };
-            if (foreground is not null)
-            {
-                icon.Foreground = foreground;
-            }
-            return icon;
         }
 
         public static StackPanel CreateCardPanel()
         {
             return new StackPanel
             {
-                Background = GetThemeBrush("CardBackgroundFillColorDefaultBrush"),
-                BorderBrush = GetThemeBrush("CardStrokeColorDefaultBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(16, 14, 16, 14),
-                Spacing = 8
+                Style = GetStyle("CardPanelStyle")
             };
         }
 
-        public static StackPanel CreateInnerCard(string? backgroundResourceKey = null, string? borderResourceKey = null)
+        public static StackPanel CreateInnerCard()
         {
             return new StackPanel
             {
-                Background = GetThemeBrush(backgroundResourceKey ?? "CardBackgroundFillColorSecondaryBrush"),
-                BorderBrush = GetThemeBrush(borderResourceKey ?? "CardStrokeColorDefaultBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(12, 10, 12, 10),
-                Spacing = 4
+                Style = GetStyle("SubtleCardPanelStyle")
+            };
+        }
+
+        public static Button CreateListCardButton(UIElement content, string styleKey = "ListCardButtonStyle")
+        {
+            return new Button
+            {
+                Style = GetStyle(styleKey),
+                Content = content
             };
         }
 
@@ -114,12 +81,7 @@ namespace StudyCompanion.Helpers
 
             return new Border
             {
-                Background = GetThemeBrush("CardBackgroundFillColorDefaultBrush"),
-                BorderBrush = GetThemeBrush("CardStrokeColorDefaultBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(16, 12, 16, 12),
-                MinHeight = 64,
+                Style = GetStyle("SettingsRowCardStyle"),
                 Child = layout
             };
         }
@@ -147,8 +109,7 @@ namespace StudyCompanion.Helpers
             return new TextBlock
             {
                 Text = text,
-                FontSize = 12,
-                Foreground = GetThemeBrush("TextFillColorSecondaryBrush"),
+                Style = GetStyle("SecondaryCaptionTextBlockStyle"),
                 TextWrapping = TextWrapping.Wrap
             };
         }
@@ -158,34 +119,28 @@ namespace StudyCompanion.Helpers
             return new TextBlock
             {
                 Text = text,
-                FontSize = 12,
-                Foreground = GetThemeBrush("TextFillColorSecondaryBrush"),
+                Style = GetStyle("SecondaryCaptionTextBlockStyle"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 4, 0, 4)
             };
         }
 
-        public static Border CreateBadge(string text, string bgResourceKey = "SubtleFillColorSecondaryBrush", string? fgResourceKey = null)
+        public static Border CreateBadge(string text, string variant = "Default")
         {
-            Brush bg = bgResourceKey.StartsWith('#') ? CreateBrush(bgResourceKey) : GetThemeBrush(bgResourceKey);
-            Brush fg = fgResourceKey is null
-                ? GetThemeBrush("TextFillColorPrimaryBrush")
-                : fgResourceKey.StartsWith('#') ? CreateBrush(fgResourceKey) : GetThemeBrush(fgResourceKey);
+            (string borderStyle, string textStyle) = variant switch
+            {
+                "Success" => ("SuccessBadgeBorderStyle", "SuccessBadgeTextStyle"),
+                "Caution" => ("CautionBadgeBorderStyle", "CautionBadgeTextStyle"),
+                _ => ("BadgeBorderStyle", "BadgeTextStyle")
+            };
 
             return new Border
             {
-                Background = bg,
-                BorderBrush = GetThemeBrush("CardStrokeColorDefaultBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(8, 2, 8, 2),
-                VerticalAlignment = VerticalAlignment.Center,
+                Style = GetStyle(borderStyle),
                 Child = new TextBlock
                 {
                     Text = text,
-                    FontSize = 11,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = fg
+                    Style = GetStyle(textStyle)
                 }
             };
         }

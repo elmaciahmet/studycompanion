@@ -49,6 +49,12 @@ namespace StudyCompanion.Models
         public DateTimeOffset? ExpiresUtc { get; set; }
     }
 
+    public sealed class UiPreferences
+    {
+        public string Theme { get; set; } = "Default";
+        public string NavigationMode { get; set; } = "Left";
+    }
+
     public sealed class ShibbolethAuthResult
     {
         public bool Success { get; set; }

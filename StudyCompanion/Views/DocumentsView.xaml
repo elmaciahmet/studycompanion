@@ -20,29 +20,46 @@
             </Button>
         </Grid>
 
-        <!-- Right Pane: Native PDF / File Viewer -->
+        <!-- Right Pane: High-Performance Native PDF / File Viewer -->
         <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}" Padding="14">
             <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
 
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                     <TextBlock x:Name="TxtViewerTitle" Grid.Column="0" Text="Dokument auswählen" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
 
+                    <!-- Direct Page Navigation -->
                     <StackPanel x:Name="PnlPageNav" Grid.Column="1" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
                         <Button Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Vorherige Seite" Click="BtnPrevPage_Click">
                             <FontIcon Glyph="&#xE76B;" FontSize="12" />
                         </Button>
-                        <TextBlock x:Name="TxtPageInfo" Text="1 / 1" VerticalAlignment="Center" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                        <TextBox
+                            x:Name="TxtPageInput"
+                            Width="50"
+                            Text="1"
+                            TextAlignment="Center"
+                            VerticalAlignment="Center"
+                            ToolTipService.ToolTip="Seitenzahl eingeben und Enter drücken"
+                            KeyDown="TxtPageInput_KeyDown"
+                            LostFocus="TxtPageInput_LostFocus" />
+                        <TextBlock x:Name="TxtTotalPages" Text="/ 1" VerticalAlignment="Center" Style="{StaticResource SecondaryCaptionTextBlockStyle}" Margin="2,0,2,0" />
                         <Button Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Nächste Seite" Click="BtnNextPage_Click">
                             <FontIcon Glyph="&#xE76C;" FontSize="12" />
                         </Button>
                     </StackPanel>
 
+                    <!-- GPU-Accelerated Zoom Controls -->
                     <StackPanel x:Name="PnlZoom" Grid.Column="2" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
-                        <Button Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Verkleinern" Click="BtnZoomOut_Click">
+                        <Button Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Verkleinern (Strg+Mausrad)" Click="BtnZoomOut_Click">
                             <FontIcon Glyph="&#xE71F;" FontSize="12" />
                         </Button>
-                        <TextBlock x:Name="TxtZoomInfo" Text="100%" VerticalAlignment="Center" Style="{StaticResource SecondaryCaptionTextBlockStyle}" MinWidth="40" TextAlignment="Center" />
-                        <Button Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Vergrößern" Click="BtnZoomIn_Click">
+                        <Button
+                            x:Name="BtnZoomReset"
+                            Content="100%"
+                            MinWidth="52"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            ToolTipService.ToolTip="Zoom zurücksetzen (100%)"
+                            Click="BtnZoomReset_Click" />
+                        <Button Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Vergrößern (Strg+Mausrad)" Click="BtnZoomIn_Click">
                             <FontIcon Glyph="&#xE8A3;" FontSize="12" />
                         </Button>
                     </StackPanel>
@@ -62,8 +79,18 @@
                     BorderThickness="1"
                     CornerRadius="{StaticResource ControlCornerRadius}">
                     <Grid>
-                        <ScrollViewer x:Name="ScrlPdf" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                            <Image x:Name="ImgPdfPage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12" />
+                        <ScrollViewer
+                            x:Name="ScrlPdf"
+                            ZoomMode="Enabled"
+                            MinZoomFactor="0.5"
+                            MaxZoomFactor="4.0"
+                            HorizontalScrollMode="Auto"
+                            VerticalScrollMode="Auto"
+                            HorizontalScrollBarVisibility="Auto"
+                            VerticalScrollBarVisibility="Auto"
+                            ViewChanged="ScrlPdf_ViewChanged"
+                            Visibility="Collapsed">
+                            <Image x:Name="ImgPdfPage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="16" />
                         </ScrollViewer>
 
                         <ScrollViewer x:Name="ScrlText" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Padding="14">

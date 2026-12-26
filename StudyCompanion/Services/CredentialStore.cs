@@ -20,6 +20,7 @@ namespace StudyCompanion.Services
         private readonly string _cookiesPath;
         private readonly string _assignmentProgressPath;
         private readonly string _ectsPlanPath;
+        private readonly string _uiPrefsPath;
 
         public string AppDataDirectory { get; }
         public string DownloadsDirectory { get; }
@@ -33,6 +34,7 @@ namespace StudyCompanion.Services
             _cookiesPath = Path.Combine(AppDataDirectory, "session_cookies.dpapi");
             _assignmentProgressPath = Path.Combine(AppDataDirectory, "assignment_progress.json");
             _ectsPlanPath = Path.Combine(AppDataDirectory, "ects_plan.json");
+            _uiPrefsPath = Path.Combine(AppDataDirectory, "ui_prefs.json");
 
             EnsureDirectoriesExist();
         }
@@ -167,6 +169,35 @@ namespace StudyCompanion.Services
                 TryDeleteFile(_ectsPlanPath);
                 return new EctsPlanData();
             }
+        }
+
+        public UiPreferences LoadUiPreferencesSync()
+        {
+            if (!File.Exists(_uiPrefsPath))
+            {
+                return new UiPreferences();
+            }
+
+            try
+            {
+                string json = File.ReadAllText(_uiPrefsPath, Encoding.UTF8);
+                return JsonSerializer.Deserialize(json, AppJsonContext.Default.UiPreferences) ?? new UiPreferences();
+            }
+            catch
+            {
+                TryDeleteFile(_uiPrefsPath);
+                return new UiPreferences();
+            }
+        }
+
+        public async Task SaveUiPreferencesAsync(UiPreferences prefs)
+        {
+            ArgumentNullException.ThrowIfNull(prefs);
+            EnsureDirectoriesExist();
+            await File.WriteAllTextAsync(
+                _uiPrefsPath,
+                JsonSerializer.Serialize(prefs, AppJsonContext.Default.UiPreferences),
+                Encoding.UTF8).ConfigureAwait(false);
         }
 
         public Task ClearAllAsync()
