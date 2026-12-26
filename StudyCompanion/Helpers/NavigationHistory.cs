@@ -8,7 +8,7 @@ namespace StudyCompanion.Helpers
         private readonly Stack<string> _backStack = new();
         private readonly Stack<string> _forwardStack = new();
 
-        public string Current { get; private set; } = "Dashboard";
+        public string Current { get; private set; } = NavKeys.Heute;
         public bool CanGoBack => _backStack.Count > 0;
         public bool CanGoForward => _forwardStack.Count > 0;
 
@@ -53,11 +53,11 @@ namespace StudyCompanion.Helpers
             return true;
         }
 
-        public void Reset(string initial = "Dashboard")
+        public void Reset(string initial = NavKeys.Heute)
         {
             _backStack.Clear();
             _forwardStack.Clear();
-            Current = string.IsNullOrWhiteSpace(initial) ? "Dashboard" : initial;
+            Current = string.IsNullOrWhiteSpace(initial) ? NavKeys.Heute : initial;
         }
     }
 }

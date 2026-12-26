@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using StudyCompanion.Helpers;
 using StudyCompanion.Models;
 using StudyCompanion.Services;
-using Windows.System;
 
 namespace StudyCompanion.Views
 {
@@ -15,25 +16,31 @@ namespace StudyCompanion.Views
         public event Action? LogoutRequested;
         public event Action<string>? ThemeChanged;
         public event Action<string>? NavigationModeChanged;
+        public event Action<string>? LinkTargetChanged;
+        public event Action<bool>? AutoSyncChanged;
+        public event Action? IcsUrlUpdated;
 
         public SettingsHelpView()
         {
             InitializeComponent();
         }
 
-        public void RenderSettings(TuSyncCoordinator coordinator, string currentTheme, string currentNavMode)
+        public void RenderSettings(
+            TuSyncCoordinator coordinator,
+            string currentTheme,
+            string currentNavMode,
+            string currentLinkTarget,
+            bool autoSyncEnabled)
         {
             TuDashboardData data = coordinator.CurrentData;
             PnlContent.Children.Clear();
 
-            // Appearance & behavior (matching WinUI-Gallery SettingsPage)
-            PnlContent.Children.Add(CreateSectionHeader("Darstellung & Navigation"));
-
-            ComboBox cmbTheme = new() { MinWidth = 170 };
-            cmbTheme.Items.Add(new ComboBoxItem { Content = "Systemstandard", Tag = "Default" });
-            cmbTheme.Items.Add(new ComboBoxItem { Content = "Dunkel", Tag = "Dark" });
+            // 1. Darstellung
+            ComboBox cmbTheme = new() { MinWidth = 200 };
+            cmbTheme.Items.Add(new ComboBoxItem { Content = "Wie Windows", Tag = "Default" });
             cmbTheme.Items.Add(new ComboBoxItem { Content = "Hell", Tag = "Light" });
-            cmbTheme.SelectedIndex = currentTheme switch { "Dark" => 1, "Light" => 2, _ => 0 };
+            cmbTheme.Items.Add(new ComboBoxItem { Content = "Dunkel", Tag = "Dark" });
+            cmbTheme.SelectedIndex = currentTheme switch { "Light" => 1, "Dark" => 2, _ => 0 };
             cmbTheme.SelectionChanged += (_, _) =>
             {
                 if (cmbTheme.SelectedItem is ComboBoxItem ci && ci.Tag is string tag)
@@ -41,13 +48,8 @@ namespace StudyCompanion.Views
                     ThemeChanged?.Invoke(tag);
                 }
             };
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uE790",
-                "App-Design",
-                "Wähle zwischen Hell, Dunkel oder der Windows-Systemeinstellung",
-                cmbTheme));
 
-            ComboBox cmbNav = new() { MinWidth = 170 };
+            ComboBox cmbNav = new() { MinWidth = 200 };
             cmbNav.Items.Add(new ComboBoxItem { Content = "Links (Seitenleiste)", Tag = "Left" });
             cmbNav.Items.Add(new ComboBoxItem { Content = "Oben (Tab-Leiste)", Tag = "Top" });
             cmbNav.SelectedIndex = currentNavMode.Equals("Top", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
@@ -58,155 +60,152 @@ namespace StudyCompanion.Views
                     NavigationModeChanged?.Invoke(tag);
                 }
             };
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uF594",
-                "Navigationsstil",
-                "Position der Hauptnavigation (NavigationView)",
-                cmbNav));
 
-            // Profile
-            PnlContent.Children.Add(CreateSectionHeader("Profil & Studium"));
+            ComboBox cmbLinkTarget = new() { MinWidth = 200 };
+            cmbLinkTarget.Items.Add(new ComboBoxItem { Content = "Interner Browser (WebView)", Tag = "WebView" });
+            cmbLinkTarget.Items.Add(new ComboBoxItem { Content = "Standardbrowser", Tag = "SystemBrowser" });
+            cmbLinkTarget.SelectedIndex = currentLinkTarget.Equals("SystemBrowser", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            cmbLinkTarget.SelectionChanged += (_, _) =>
+            {
+                if (cmbLinkTarget.SelectedItem is ComboBoxItem ci && ci.Tag is string tag)
+                {
+                    LinkTargetChanged?.Invoke(tag);
+                }
+            };
+
+            AddGroup("Darstellung", new UIElement[]
+            {
+                CreateSettingRow("\uE790", "Farbschema", "Hell, Dunkel oder wie im System", cmbTheme),
+                CreateSettingRow("\uF594", "Navigation", "Position der Seitenleiste", cmbNav),
+                CreateSettingRow("\uE71B", "Externe Links", "Standardziel beim Klick auf Abgaben und Portale", cmbLinkTarget)
+            });
+
+            // 2. Abgleich
+            ToggleSwitch tglAutoSync = new()
+            {
+                IsOn = autoSyncEnabled,
+                OnContent = "An",
+                OffContent = "Aus",
+                MinWidth = 0
+            };
+            tglAutoSync.Toggled += (_, _) => AutoSyncChanged?.Invoke(tglAutoSync.IsOn);
+
+            string statusDesc = $"ISIS: {(data.IsisConnected ? "Verbunden" : "Nicht verbunden")} • " +
+                                $"MOSES: {(data.MosesConnected ? "Verbunden" : "Nicht verbunden")} • " +
+                                $"Mail: {(data.WebmailConnected ? "Verbunden" : "Nicht verbunden")}";
+            if (data.SyncWarnings.Count > 0)
+            {
+                statusDesc += $"\n{string.Join("\n", data.SyncWarnings.ConvertAll(w => $"• {w}"))}";
+            }
+
+            Button btnReauth = new() { Content = "Neu anmelden (2FA)", MinHeight = 32, CornerRadius = new CornerRadius(4) };
+            btnReauth.Click += (_, _) => ReauthRequested?.Invoke();
+
+            string currentIcs = coordinator.GetMosesIcsUrl();
+            string icsDesc = string.IsNullOrWhiteSpace(currentIcs)
+                ? "Kein ICS-Link hinterlegt – optional für zuverlässigen Stundenplan-Import"
+                : "Persönlicher MOSES-ICS-Link hinterlegt";
+            Button btnIcs = new() { Content = "ICS-Link…", MinHeight = 32, CornerRadius = new CornerRadius(4) };
+            btnIcs.Click += async (_, _) =>
+                await TimetableView.ShowIcsDialogAsync(XamlRoot, coordinator, () => IcsUrlUpdated?.Invoke());
+
+            AddGroup("Abgleich", new UIElement[]
+            {
+                CreateSettingRow("\uE895", "Automatisch abgleichen", "Daten alle 5 Minuten im Hintergrund aktualisieren", tglAutoSync),
+                CreateSettingRow("\uE787", "MOSES-Stundenplan (ICS)", icsDesc, btnIcs),
+                CreateSettingRow("\uE839", "Verbindungsstatus", statusDesc, btnReauth)
+            });
+
+            // 3. Dateien
+            Button btnOpenDownloads = new() { Content = "Ordner öffnen", MinHeight = 32, CornerRadius = new CornerRadius(4) };
+            btnOpenDownloads.Click += async (_, _) =>
+            {
+                Directory.CreateDirectory(coordinator.DownloadsDirectory);
+                await Windows.System.Launcher.LaunchFolderPathAsync(coordinator.DownloadsDirectory);
+            };
+
+            AddGroup("Dateien", new UIElement[]
+            {
+                CreateSettingRow("\uE838", "Heruntergeladene Kursdateien", coordinator.DownloadsDirectory, btnOpenDownloads),
+                CreateSettingRow("\uE72E", "Lokale App-Daten (DPAPI)", coordinator.AppDataDirectory, UiFactory.CreateBadge("Verschlüsselt"))
+            });
+
+            // 4. Konto
             PersonPicture avatar = new() { Width = 36, Height = 36, DisplayName = data.DisplayName };
             string programText = string.IsNullOrWhiteSpace(data.StudyProgram)
                 ? "Studiengang noch nicht erkannt"
                 : data.StudyProgram;
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uE77B",
-                data.DisplayName,
-                $"{data.Username} • {programText} • {data.CurrentSemester.DisplayName} (automatisch)",
-                avatar));
+            string accountDesc = $"{data.Username} • {programText} • {data.CurrentSemester.DisplayName}";
 
-            // Connections Expander
-            PnlContent.Children.Add(CreateSectionHeader("Verbindungen & Synchronisation"));
-            Button btnReauth = new() { Content = "2FA / Browser anmelden" };
-            btnReauth.Click += (_, _) => ReauthRequested?.Invoke();
+            Button btnLogout = new() { Content = "Abmelden", MinHeight = 32, CornerRadius = new CornerRadius(4) };
+            btnLogout.Click += (_, _) => LogoutRequested?.Invoke();
 
-            StackPanel connDetails = new() { Spacing = 6, Padding = new Thickness(4, 2, 4, 2) };
-            connDetails.Children.Add(UiFactory.CreateCaptionText($"ISIS (Moodle): {(data.IsisConnected ? "Verbunden" : "Nicht verbunden")}"));
-            connDetails.Children.Add(UiFactory.CreateCaptionText($"MOSES: {(data.MosesConnected ? "Verbunden" : "Nicht verbunden")}"));
-            connDetails.Children.Add(UiFactory.CreateCaptionText($"TU-Webmail (IMAP): {(data.WebmailConnected ? "Verbunden" : "Nicht verbunden")}"));
-            if (data.SyncWarnings.Count > 0)
+            AddGroup("Konto", new UIElement[]
             {
-                connDetails.Children.Add(UiFactory.CreateBoldText("Hinweise vom letzten Sync:", 12));
-                foreach (string w in data.SyncWarnings)
-                {
-                    connDetails.Children.Add(UiFactory.CreateCaptionText($"• {w}"));
-                }
+                CreateSettingRow("\uE77B", string.IsNullOrWhiteSpace(data.DisplayName) ? "TU-Nutzer" : data.DisplayName, accountDesc, avatar),
+                CreateSettingRow("\uF3B1", "Sitzung beenden", "Löscht lokal gespeicherte Zugangsdaten sowie Shibboleth- und Browser-Cookies.", btnLogout)
+            });
+
+            // 5. Hilfe
+            AddGroup("Hilfe", new UIElement[]
+            {
+                CreateSettingRow("\uE72E", "Anmeldung", "Nutze deinen tubIT-Benutzernamen (ohne @tu-berlin.de) und dein TU-Passwort. Studiengang und Semester werden automatisch erkannt."),
+                CreateSettingRow("\uE72B", "Tastenkürzel", "Strg+F: Suche • Alt+←/→ oder Maustasten: Zurück/Vorwärts • PDF-Viewer: Esc schließt, Strg+Mausrad zoomt, Bild auf/ab blättert.")
+            });
+        }
+
+        private void AddGroup(string title, IReadOnlyList<UIElement> rows)
+        {
+            StackPanel group = new() { Spacing = 8 };
+            group.Children.Add(new TextBlock
+            {
+                Text = title,
+                Style = UiFactory.GetStyle("BodyStrongTextBlockStyle")
+            });
+            group.Children.Add(UiFactory.CreateListCard(rows));
+            PnlContent.Children.Add(group);
+        }
+
+        private static Grid CreateSettingRow(string iconGlyph, string header, string description, FrameworkElement? rightContent = null)
+        {
+            Grid layout = new()
+            {
+                ColumnSpacing = 14,
+                MinHeight = 58,
+                Padding = new Thickness(16, 12, 16, 12)
+            };
+            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            FontIcon icon = UiFactory.CreateFontIcon(iconGlyph, 18);
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(icon, 0);
+            layout.Children.Add(icon);
+
+            StackPanel text = new() { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+            text.Children.Add(new TextBlock
+            {
+                Text = header,
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap
+            });
+            if (!string.IsNullOrWhiteSpace(description))
+            {
+                text.Children.Add(UiFactory.CreateCaptionText(description));
+            }
+            Grid.SetColumn(text, 1);
+            layout.Children.Add(text);
+
+            if (rightContent is not null)
+            {
+                rightContent.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetColumn(rightContent, 2);
+                layout.Children.Add(rightContent);
             }
 
-            Expander connExpander = new()
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Header = new Grid
-                {
-                    ColumnSpacing = 12,
-                    ColumnDefinitions =
-                    {
-                        new ColumnDefinition { Width = GridLength.Auto },
-                        new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                        new ColumnDefinition { Width = GridLength.Auto }
-                    },
-                    Children =
-                    {
-                        WithCol(UiFactory.CreateFontIcon("\uE839", 18), 0),
-                        WithCol(new StackPanel
-                        {
-                            VerticalAlignment = VerticalAlignment.Center,
-                            Children =
-                            {
-                                UiFactory.CreateBoldText("TU-Dienste Status", 14),
-                                UiFactory.CreateCaptionText($"ISIS: {(data.IsisConnected ? "OK" : "—")} • MOSES: {(data.MosesConnected ? "OK" : "—")} • Webmail: {(data.WebmailConnected ? "OK" : "—")}")
-                            }
-                        }, 1),
-                        WithCol(btnReauth, 2)
-                    }
-                },
-                Content = connDetails
-            };
-            PnlContent.Children.Add(connExpander);
-
-            // Paths
-            PnlContent.Children.Add(CreateSectionHeader("Speicherorte & TU-Icon"));
-            Button btnOpenDownloads = new() { Content = "Ordner öffnen" };
-            btnOpenDownloads.Click += async (_, _) =>
-            {
-                Directory.CreateDirectory(coordinator.DownloadsDirectory);
-                await Launcher.LaunchFolderPathAsync(coordinator.DownloadsDirectory);
-            };
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uE838",
-                "Downloads",
-                coordinator.DownloadsDirectory,
-                btnOpenDownloads));
-
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uE72E",
-                "Verschlüsselte App-Daten (DPAPI)",
-                coordinator.AppDataDirectory,
-                UiFactory.CreateBadge("Lokal")));
-
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uEB9F",
-                "Eigenes TU-Icon",
-                Path.Combine(AppContext.BaseDirectory, "Assets", "TuLogo.png"),
-                UiFactory.CreateBadge("Assets")));
-
-            // Account / Logout
-            PnlContent.Children.Add(CreateSectionHeader("Konto"));
-            Button btnLogout = new() { Content = "Abmelden" };
-            btnLogout.Click += (_, _) => LogoutRequested?.Invoke();
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uF3B1",
-                "Sitzung beenden",
-                "Löscht lokal gespeicherte DPAPI-Zugangsdaten sowie alle Shibboleth- und WebView2-Cookies.",
-                btnLogout));
-        }
-
-        public void RenderHelp(TuSyncCoordinator coordinator)
-        {
-            PnlContent.Children.Clear();
-            PnlContent.Children.Add(CreateSectionHeader("Kurzhilfe"));
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uE72E",
-                "Anmeldung",
-                "Nutze deinen tubIT-Benutzernamen (ohne @tu-berlin.de) und dein TU-Passwort. Studiengang und Semester werden automatisch erkannt.",
-                UiFactory.CreateBadge("Shibboleth")));
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uE787",
-                "Native Ansichten",
-                "Stundenplan (Wochenansicht), Kurse, PDF-Viewer, E-Mail-Reader und ECTS-Rechner laufen direkt in der App.",
-                UiFactory.CreateBadge("Fluent")));
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uE82D",
-                "Prüfungen",
-                "Zeigt automatisch nur das aktuelle Semester (inkl. Abmeldefrist & Zweittermin) plus noch anzumeldende Prüfungen aus aktuellen ISIS-Kursen.",
-                UiFactory.CreateBadge("MOSES")));
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uE72B",
-                "Navigation & Suche",
-                "Nutze Alt+←/→, die seitlichen Maustasten oder Strg+F für schnelles Navigieren und Filtern.",
-                UiFactory.CreateBadge("Shortcuts")));
-            PnlContent.Children.Add(UiFactory.CreateSettingsCard(
-                "\uE838",
-                "Downloads",
-                $"Alle ISIS-Dateien werden außerhalb der MSIX-Virtualisierung unter {coordinator.DownloadsDirectory} gespeichert.",
-                UiFactory.CreateBadge("Lokal")));
-        }
-
-        private static TextBlock CreateSectionHeader(string text)
-        {
-            return new TextBlock
-            {
-                Text = text,
-                Style = Application.Current.Resources["SectionHeaderTextBlockStyle"] as Style
-            };
-        }
-
-        private static T WithCol<T>(T element, int column) where T : FrameworkElement
-        {
-            Grid.SetColumn(element, column);
-            return element;
+            return layout;
         }
     }
 }

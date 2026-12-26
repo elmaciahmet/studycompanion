@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Input;
@@ -9,29 +9,27 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
-using StudyCompanion.Helpers;
 using StudyCompanion.Models;
 using StudyCompanion.Services;
 using Windows.Data.Pdf;
 using Windows.Storage;
 using Windows.Storage.Streams;
-using Windows.System;
 using Windows.UI.Core;
 
 namespace StudyCompanion.Views
 {
     public sealed partial class DocumentsView : UserControl
     {
-        private const int MaxCachedPages = 8;
+        private const int MaxCachedPages = 4;
+
+        public event Action? CloseRequested;
+        public event Action? DocumentUpdated;
 
         private TuSyncCoordinator? _coordinator;
-        private TuDashboardData _data = new();
-        private string _searchQuery = string.Empty;
-        private bool _suppressFilterEvent;
-
         private DocumentItem? _currentDoc;
         private PdfDocument? _pdfDoc;
         private uint _currentPageIndex;
+        private int _releaseGeneration;
         private CancellationTokenSource? _renderCts;
 
         private readonly Dictionary<uint, (BitmapImage Image, double LogicalWidth)> _pageCache = new();
@@ -46,101 +44,12 @@ namespace StudyCompanion.Views
         public void Initialize(TuSyncCoordinator coordinator)
         {
             _coordinator = coordinator;
-            TxtViewerPath.Text = $"Download-Ordner: {coordinator.DownloadsDirectory}";
         }
 
-        public void Render(TuDashboardData data, string searchQuery)
-        {
-            _data = data;
-            _searchQuery = searchQuery;
-
-            _suppressFilterEvent = true;
-            string previousTag = (CmbCourseFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "ALL";
-            CmbCourseFilter.Items.Clear();
-
-            CmbCourseFilter.Items.Add(new ComboBoxItem
-            {
-                Content = $"Alle Kurse ({data.Documents.Count})",
-                Tag = "ALL"
-            });
-
-            var docCounts = data.Documents
-                .Where(d => !string.IsNullOrWhiteSpace(d.CourseName))
-                .GroupBy(d => d.CourseName, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
-
-            var allCourseNames = data.Courses
-                .Where(c => c.IsCurrentSemester && !string.IsNullOrWhiteSpace(c.FullName))
-                .Select(c => c.FullName)
-                .Concat(docCounts.Keys)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(c => c, StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-
-            ComboBoxItem? toSelect = CmbCourseFilter.Items[0] as ComboBoxItem;
-            foreach (string courseName in allCourseNames)
-            {
-                int count = docCounts.TryGetValue(courseName, out int c) ? c : 0;
-                ComboBoxItem item = new()
-                {
-                    Content = $"{courseName} ({count})",
-                    Tag = courseName
-                };
-                CmbCourseFilter.Items.Add(item);
-                if (courseName.Equals(previousTag, StringComparison.OrdinalIgnoreCase))
-                {
-                    toSelect = item;
-                }
-            }
-
-            CmbCourseFilter.SelectedItem = toSelect;
-            _suppressFilterEvent = false;
-
-            RenderList();
-        }
-
-        private void RenderList()
-        {
-            PnlDocList.Children.Clear();
-            string filterTag = (CmbCourseFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "ALL";
-
-            var docs = _data.Documents
-                .Where(d => filterTag == "ALL" || d.CourseName.Equals(filterTag, StringComparison.OrdinalIgnoreCase))
-                .Where(d => string.IsNullOrWhiteSpace(_searchQuery) ||
-                            HtmlParsingHelper.ContainsAny($"{d.Title} {d.FileName} {d.CourseName}", _searchQuery))
-                .ToList();
-
-            if (docs.Count == 0)
-            {
-                string msg = filterTag == "ALL"
-                    ? "Keine Dokumente gefunden."
-                    : $"In \"{filterTag}\" wurden keine direkten PDFs/Dateien gefunden.";
-                PnlDocList.Children.Add(UiFactory.CreateEmptyText(msg));
-                return;
-            }
-
-            foreach (DocumentItem doc in docs)
-            {
-                bool isLocal = !string.IsNullOrWhiteSpace(doc.LocalPath) && File.Exists(doc.LocalPath);
-                Button btn = UiFactory.CreateListCardButton(
-                    new StackPanel
-                    {
-                        Spacing = 2,
-                        Children =
-                        {
-                            UiFactory.CreateBoldText(doc.Title, 13),
-                            UiFactory.CreateCaptionText($"{doc.CourseName} • {(isLocal ? "Lokal" : doc.FileSizeText)}")
-                        }
-                    },
-                    isLocal ? "ListCardSuccessButtonStyle" : "ListCardButtonStyle");
-                btn.Click += async (_, _) => await OpenDocumentAsync(doc);
-                PnlDocList.Children.Add(btn);
-            }
-        }
-
-        public async Task OpenDocumentAsync(DocumentItem doc)
+        public async Task OpenDocumentAsync(DocumentItem doc, bool forceRedownload = false)
         {
             if (_coordinator is null) return;
+            Interlocked.Increment(ref _releaseGeneration);
             _currentDoc = doc;
             TxtViewerTitle.Text = doc.Title;
             SetLoading(true, "Dokument wird geladen…");
@@ -148,12 +57,12 @@ namespace StudyCompanion.Views
 
             try
             {
-                string path = !string.IsNullOrWhiteSpace(doc.LocalPath) && File.Exists(doc.LocalPath)
+                bool hasLocal = !forceRedownload && !string.IsNullOrWhiteSpace(doc.LocalPath) && File.Exists(doc.LocalPath);
+                string path = hasLocal
                     ? doc.LocalPath
                     : await _coordinator.DownloadDocumentAsync(doc);
 
-                TxtViewerPath.Text = path;
-                RenderList();
+                DocumentUpdated?.Invoke();
 
                 string ext = Path.GetExtension(path).ToLowerInvariant();
                 if (ext == ".pdf")
@@ -175,19 +84,55 @@ namespace StudyCompanion.Views
                 {
                     _pdfDoc = null;
                     PnlPageNav.Visibility = Visibility.Collapsed;
+                    SepToolbar.Visibility = Visibility.Collapsed;
                     PnlZoom.Visibility = Visibility.Collapsed;
                     BtnOpenExternal.Visibility = Visibility.Visible;
-                    SetLoading(false, $"Dateityp \"{ext}\" wird gespeichert unter:\n{path}\nNutze \"Extern\", um sie in deiner Standard-App anzuzeigen.");
+                    SetLoading(false, $"Dateityp \"{ext}\" wurde gespeichert unter:\n{path}\nNutze „Im Programm öffnen“, um sie anzuzeigen.");
                 }
             }
             catch (Exception ex)
             {
                 _pdfDoc = null;
                 PnlPageNav.Visibility = Visibility.Collapsed;
+                SepToolbar.Visibility = Visibility.Collapsed;
                 PnlZoom.Visibility = Visibility.Collapsed;
                 BtnOpenExternal.Visibility = Visibility.Collapsed;
                 SetLoading(false, $"Fehler beim Laden: {ex.Message}");
             }
+        }
+
+        public void ReleaseCurrentDocument()
+        {
+            int gen = Interlocked.Increment(ref _releaseGeneration);
+
+            _renderCts?.Cancel();
+            _renderCts?.Dispose();
+            _renderCts = null;
+
+            _pageCache.Clear();
+            _lruOrder.Clear();
+            ImgPdfPage.Source = null;
+            TxtFilePreview.Text = string.Empty;
+            _pdfDoc = null;
+            _currentDoc = null;
+
+            ScrlPdf.Visibility = Visibility.Collapsed;
+            ScrlText.Visibility = Visibility.Collapsed;
+            PnlPageNav.Visibility = Visibility.Collapsed;
+            SepToolbar.Visibility = Visibility.Collapsed;
+            PnlZoom.Visibility = Visibility.Collapsed;
+            BtnOpenExternal.Visibility = Visibility.Collapsed;
+
+            // Deferred background GC so WinRT BitmapImage / PdfDocument RCWs release native WIC/D2D buffers
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(300).ConfigureAwait(false);
+                if (gen != Volatile.Read(ref _releaseGeneration)) return;
+                GC.Collect(2, GCCollectionMode.Forced, blocking: false, compacting: true);
+                GC.WaitForPendingFinalizers();
+                if (gen != Volatile.Read(ref _releaseGeneration)) return;
+                GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+            });
         }
 
         private async Task LoadPdfAsync(string path)
@@ -196,7 +141,7 @@ namespace StudyCompanion.Views
             _pdfDoc = await PdfDocument.LoadFromFileAsync(file);
             _currentPageIndex = 0;
 
-            TxtTotalPages.Text = $"/ {_pdfDoc.PageCount}";
+            TxtTotalPages.Text = $"von {_pdfDoc.PageCount}";
             ShowImageViewer(isPdf: true);
             await GoToPageAsync(0, resetZoom: true);
         }
@@ -323,7 +268,7 @@ namespace StudyCompanion.Views
         {
             if (ScrlPdf.Visibility != Visibility.Visible) return;
 
-            bool ctrlDown = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
+            bool ctrlDown = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control)
                 .HasFlag(CoreVirtualKeyStates.Down);
             if (!ctrlDown) return;
 
@@ -365,14 +310,56 @@ namespace StudyCompanion.Views
 
         private void TxtPageInput_KeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (e.Key == VirtualKey.Enter)
+            if (e.Key == Windows.System.VirtualKey.Enter)
             {
                 e.Handled = true;
                 TryJumpFromPageInput();
             }
+            else if (e.Key == Windows.System.VirtualKey.Escape)
+            {
+                e.Handled = true;
+                TxtPageInput.Text = (_currentPageIndex + 1).ToString();
+                BtnBack.Focus(FocusState.Programmatic);
+            }
         }
 
         private void TxtPageInput_LostFocus(object sender, RoutedEventArgs e) => TryJumpFromPageInput();
+
+        private void DocumentsView_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (Visibility != Visibility.Visible) return;
+            if (e.Key == Windows.System.VirtualKey.PageUp && _pdfDoc is not null && _currentPageIndex > 0)
+            {
+                e.Handled = true;
+                _ = GoToPageAsync(_currentPageIndex - 1);
+            }
+            else if (e.Key == Windows.System.VirtualKey.PageDown && _pdfDoc is not null && _currentPageIndex + 1 < _pdfDoc.PageCount)
+            {
+                e.Handled = true;
+                _ = GoToPageAsync(_currentPageIndex + 1);
+            }
+        }
+
+        private void EscapeAccel_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+            if (Visibility != Visibility.Visible) return;
+            CloseRequested?.Invoke();
+            args.Handled = true;
+        }
+
+        private async void PageUpAccel_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+            if (Visibility != Visibility.Visible || _pdfDoc is null || _currentPageIndex == 0) return;
+            args.Handled = true;
+            await GoToPageAsync(_currentPageIndex - 1);
+        }
+
+        private async void PageDownAccel_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+            if (Visibility != Visibility.Visible || _pdfDoc is null || _currentPageIndex + 1 >= _pdfDoc.PageCount) return;
+            args.Handled = true;
+            await GoToPageAsync(_currentPageIndex + 1);
+        }
 
         private void ShowImageViewer(bool isPdf)
         {
@@ -380,6 +367,7 @@ namespace StudyCompanion.Views
             ScrlText.Visibility = Visibility.Collapsed;
             ScrlPdf.Visibility = Visibility.Visible;
             PnlPageNav.Visibility = isPdf ? Visibility.Visible : Visibility.Collapsed;
+            SepToolbar.Visibility = isPdf ? Visibility.Visible : Visibility.Collapsed;
             PnlZoom.Visibility = Visibility.Visible;
             BtnOpenExternal.Visibility = Visibility.Visible;
         }
@@ -391,6 +379,7 @@ namespace StudyCompanion.Views
             ScrlPdf.Visibility = Visibility.Collapsed;
             ScrlText.Visibility = Visibility.Visible;
             PnlPageNav.Visibility = Visibility.Collapsed;
+            SepToolbar.Visibility = Visibility.Collapsed;
             PnlZoom.Visibility = Visibility.Collapsed;
             BtnOpenExternal.Visibility = Visibility.Visible;
             TxtFilePreview.Text = content;
@@ -406,10 +395,7 @@ namespace StudyCompanion.Views
             TxtPlaceholder.Text = message;
         }
 
-        private void CmbCourseFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (!_suppressFilterEvent) RenderList();
-        }
+        private void BtnBack_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 
         private async void BtnPrevPage_Click(object sender, RoutedEventArgs e)
         {
@@ -454,25 +440,40 @@ namespace StudyCompanion.Views
             try
             {
                 StorageFile file = await StorageFile.GetFileFromPathAsync(_currentDoc.LocalPath);
-                await Launcher.LaunchFileAsync(file);
+                await Windows.System.Launcher.LaunchFileAsync(file);
             }
             catch (Exception ex)
             {
-                TxtViewerPath.Text = $"Externes Öffnen fehlgeschlagen: {ex.Message}";
+                SetLoading(false, $"Externes Öffnen fehlgeschlagen: {ex.Message}");
             }
         }
 
-        private async void BtnOpenFolder_Click(object sender, RoutedEventArgs e)
+        private async void MenuShowInFolder_Click(object sender, RoutedEventArgs e)
         {
             if (_coordinator is null) return;
             try
             {
-                Directory.CreateDirectory(_coordinator.DownloadsDirectory);
-                await Launcher.LaunchFolderPathAsync(_coordinator.DownloadsDirectory);
+                if (_currentDoc is not null && !string.IsNullOrWhiteSpace(_currentDoc.LocalPath) && File.Exists(_currentDoc.LocalPath))
+                {
+                    Process.Start("explorer.exe", $"/select,\"{_currentDoc.LocalPath}\"");
+                }
+                else
+                {
+                    Directory.CreateDirectory(_coordinator.DownloadsDirectory);
+                    await Windows.System.Launcher.LaunchFolderPathAsync(_coordinator.DownloadsDirectory);
+                }
             }
-            catch (Exception ex)
+            catch
             {
-                TxtViewerPath.Text = $"Ordner konnte nicht geöffnet werden: {ex.Message}";
+                // Best-effort folder reveal
+            }
+        }
+
+        private async void MenuReload_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentDoc is not null)
+            {
+                await OpenDocumentAsync(_currentDoc, forceRedownload: true);
             }
         }
     }

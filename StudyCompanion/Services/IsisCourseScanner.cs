@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -132,28 +133,44 @@ namespace StudyCompanion.Services
 
                 HashSet<string> seenInCourse = new(StringComparer.OrdinalIgnoreCase);
 
-                // 1. Direct resource & pluginfile links
-                foreach (DocumentItem doc in ExtractDocumentsFromHtml(html, baseUri, course.FullName, null, localFilesByName))
+                // Parse Moodle sections so files keep their ISIS section headings (e.g. "Skript", "Übungen")
+                List<(string SectionName, string Html)> sections = ExtractCourseSections(html);
+                List<(Uri Url, string Title, string SectionName)> folders = new();
+                HashSet<string> seenFolders = new(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var (sectionName, sectionHtml) in sections)
                 {
-                    if (seenInCourse.Add(doc.DownloadUrl))
+                    // 1. Direct resource & pluginfile links inside this section
+                    foreach (DocumentItem doc in ExtractDocumentsFromHtml(sectionHtml, baseUri, course.FullName, sectionName, null, localFilesByName))
                     {
-                        courseDocs.Add(doc);
+                        if (seenInCourse.Add(doc.DownloadUrl))
+                        {
+                            courseDocs.Add(doc);
+                        }
+                    }
+
+                    // 2. Collect Moodle folder links inside this section
+                    foreach (var (folderUrl, folderTitle) in ExtractFolderLinks(sectionHtml, baseUri))
+                    {
+                        if (seenFolders.Add(folderUrl.ToString()) && folders.Count < 10)
+                        {
+                            folders.Add((folderUrl, folderTitle, sectionName));
+                        }
                     }
                 }
 
-                // 2. Moodle folder pages (/mod/folder/view.php?id=...)
-                List<(Uri Url, string Title)> folders = ExtractFolderLinks(html, baseUri)
-                    .Take(10)
-                    .ToList();
-
-                foreach (var (folderUrl, folderTitle) in folders)
+                // 3. Scan Moodle folder pages (/mod/folder/view.php?id=...)
+                foreach (var (folderUrl, folderTitle, sectionName) in folders)
                 {
                     ct.ThrowIfCancellationRequested();
                     try
                     {
                         string folderHtml = await _client.GetStringAsync(folderUrl, ct).ConfigureAwait(false);
+                        string targetSection = sectionName == "Allgemeines" && !string.IsNullOrWhiteSpace(folderTitle)
+                            ? folderTitle
+                            : sectionName;
                         foreach (DocumentItem doc in ExtractDocumentsFromHtml(
-                            folderHtml, folderUrl, course.FullName, folderTitle, localFilesByName, pluginFileOnly: true))
+                            folderHtml, folderUrl, course.FullName, targetSection, folderTitle, localFilesByName, pluginFileOnly: true))
                         {
                             if (seenInCourse.Add(doc.DownloadUrl))
                             {
@@ -179,10 +196,70 @@ namespace StudyCompanion.Services
             return new CourseScanResult(course, courseDocs, examCandidate);
         }
 
+        private static List<(string SectionName, string Html)> ExtractCourseSections(string html)
+        {
+            List<(string SectionName, string Html)> sections = new();
+            MatchCollection starts = Regex.Matches(
+                html,
+                @"<(?:li|section)\b[^>]*\bid\s*=\s*[""']section-(\d+)[""'][^>]*>",
+                RegexOptions.IgnoreCase);
+
+            if (starts.Count == 0)
+            {
+                sections.Add(("Allgemeines", html));
+                return sections;
+            }
+
+            for (int i = 0; i < starts.Count; i++)
+            {
+                int startIdx = starts[i].Index;
+                int endIdx = i + 1 < starts.Count ? starts[i + 1].Index : html.Length;
+                string slice = html.Substring(startIdx, Math.Max(0, endIdx - startIdx));
+                string openTag = starts[i].Value;
+                string sectionNumber = starts[i].Groups[1].Value;
+
+                string? name = HtmlParsingHelper.GetAttributeValue(openTag, "data-sectionname");
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    Match heading = Regex.Match(
+                        slice,
+                        @"<h[2-4]\b[^>]*class\s*=\s*[""'][^""']*sectionname[^""']*[""'][^>]*>(.*?)</h[2-4]>",
+                        RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                    if (heading.Success)
+                    {
+                        name = HtmlParsingHelper.StripHtml(heading.Groups[1].Value);
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    string? aria = HtmlParsingHelper.GetAttributeValue(openTag, "aria-label");
+                    if (!string.IsNullOrWhiteSpace(aria))
+                    {
+                        name = WebUtility.HtmlDecode(aria).Trim();
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    name = sectionNumber == "0" ? "Allgemeines" : $"Abschnitt {sectionNumber}";
+                }
+                else
+                {
+                    name = WebUtility.HtmlDecode(name).Trim();
+                }
+
+                sections.Add((name, slice));
+            }
+
+            return sections;
+        }
+
         private static IEnumerable<DocumentItem> ExtractDocumentsFromHtml(
             string html,
             Uri baseUri,
             string courseName,
+            string sectionName,
             string? folderTitle,
             Dictionary<string, string> localFilesByName,
             bool pluginFileOnly = false)
@@ -243,8 +320,9 @@ namespace StudyCompanion.Services
                     FileName = guessedFileName,
                     Extension = ext,
                     CourseName = courseName,
-                    FileSizeText = isDownloaded ? FormatSizeSafe(localPath) : "Online (ISIS)",
-                    ModifiedText = isDownloaded ? "Lokal" : "Online",
+                    SectionName = string.IsNullOrWhiteSpace(sectionName) ? "Allgemeines" : sectionName,
+                    FileSizeText = isDownloaded ? FormatSizeSafe(localPath) : "Online",
+                    ModifiedText = isDownloaded ? "Auf dem PC" : "Online",
                     DownloadUrl = urlStr,
                     LocalPath = localPath,
                     IsDownloaded = isDownloaded
@@ -357,14 +435,15 @@ namespace StudyCompanion.Services
             try
             {
                 long bytes = new FileInfo(path).Length;
+                CultureInfo de = CultureInfo.GetCultureInfo("de-DE");
                 if (bytes < 1024) return $"{bytes} B";
                 double kb = bytes / 1024.0;
-                if (kb < 1024) return $"{kb:F0} KB";
-                return $"{kb / 1024.0:F1} MB";
+                if (kb < 1024) return $"{kb.ToString("F0", de)} KB";
+                return $"{(kb / 1024.0).ToString("F1", de)} MB";
             }
             catch
             {
-                return "Lokal";
+                return "Auf dem PC";
             }
         }
     }

@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using StudyCompanion.Models;
 using StudyCompanion.Services;
+using Windows.Foundation;
 
 namespace StudyCompanion.Views
 {
@@ -16,13 +19,19 @@ namespace StudyCompanion.Views
             "https://isis.tu-berlin.de/",
             "https://moseskonto.tu-berlin.de/",
             "https://shibboleth.tubit.tu-berlin.de/",
-            "https://idp.tu-berlin.de/"
+            "https://idp.tu-berlin.de/",
+            "https://webmail.tu-berlin.de/"
         };
 
+        private TuSyncCoordinator? _coordinator;
+        private WebView2? _activeWebView;
         private bool _isLoginMode;
         private bool _mosesHopDone;
-        private bool _eventsAttached;
+        private int _lifecycleGen;
         private UserCredentials? _pendingProfile;
+
+        private TypedEventHandler<CoreWebView2, CoreWebView2NavigationCompletedEventArgs>? _navCompletedHandler;
+        private TypedEventHandler<CoreWebView2, CoreWebView2SourceChangedEventArgs>? _sourceChangedHandler;
 
         public event Func<UserCredentials, List<StoredCookie>, Task>? CookiesCaptured;
         public event Action? ClosedRequested;
@@ -30,6 +39,20 @@ namespace StudyCompanion.Views
         public WebViewOverlay()
         {
             InitializeComponent();
+        }
+
+        public void Initialize(TuSyncCoordinator coordinator)
+        {
+            _coordinator = coordinator;
+            try
+            {
+                Directory.CreateDirectory(coordinator.WebViewDataDirectory);
+                Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", coordinator.WebViewDataDirectory);
+            }
+            catch
+            {
+                // Fall back to default WebView2 profile folder if unavailable
+            }
         }
 
         public async Task OpenForLoginAsync(UserCredentials profileDraft)
@@ -43,8 +66,8 @@ namespace StudyCompanion.Views
             BtnCapture.Visibility = Visibility.Visible;
             Visibility = Visibility.Visible;
 
-            await EnsureInitializedAsync();
-            TuWebView.CoreWebView2.Navigate(ShibbolethAuthService.IsisShibbolethEntryUrl);
+            await EnsureInitializedAsync(restoreCookies: false);
+            _activeWebView?.CoreWebView2?.Navigate(ShibbolethAuthService.IsisShibbolethEntryUrl);
         }
 
         public async Task OpenUrlAsync(string url, string title)
@@ -60,8 +83,8 @@ namespace StudyCompanion.Views
             BtnCapture.Visibility = Visibility.Collapsed;
             Visibility = Visibility.Visible;
 
-            await EnsureInitializedAsync();
-            TuWebView.CoreWebView2.Navigate(url);
+            await EnsureInitializedAsync(restoreCookies: true);
+            _activeWebView?.CoreWebView2?.Navigate(url);
         }
 
         public void SetTitle(string title) => TxtTitle.Text = title;
@@ -70,8 +93,8 @@ namespace StudyCompanion.Views
 
         public void HideOverlay()
         {
-            _isLoginMode = false;
-            Visibility = Visibility.Collapsed;
+            bool saveCookies = !_isLoginMode;
+            _ = CloseAndTeardownAsync(saveCookies);
         }
 
         public bool TryGoBackOrClose()
@@ -81,9 +104,9 @@ namespace StudyCompanion.Views
                 return false;
             }
 
-            if (TuWebView.CoreWebView2 is not null && TuWebView.CoreWebView2.CanGoBack)
+            if (_activeWebView?.CoreWebView2 is not null && _activeWebView.CoreWebView2.CanGoBack)
             {
-                TuWebView.CoreWebView2.GoBack();
+                _activeWebView.CoreWebView2.GoBack();
                 return true;
             }
 
@@ -99,44 +122,180 @@ namespace StudyCompanion.Views
                 return false;
             }
 
-            if (TuWebView.CoreWebView2 is not null && TuWebView.CoreWebView2.CanGoForward)
+            if (_activeWebView?.CoreWebView2 is not null && _activeWebView.CoreWebView2.CanGoForward)
             {
-                TuWebView.CoreWebView2.GoForward();
+                _activeWebView.CoreWebView2.GoForward();
                 return true;
             }
 
             return true;
         }
 
-        public void ClearCookies()
+        public async Task ClearSessionAndStorageAsync()
         {
             try
             {
-                if (TuWebView.CoreWebView2 is not null)
-                {
-                    TuWebView.CoreWebView2.CookieManager.DeleteAllCookies();
-                    TuWebView.CoreWebView2.Navigate("about:blank");
-                }
+                _activeWebView?.CoreWebView2?.CookieManager.DeleteAllCookies();
             }
             catch
             {
                 // Ignore WebView cleanup errors
             }
+
+            await CloseAndTeardownAsync(saveCookies: false);
+
+            if (_coordinator is not null)
+            {
+                string dataDir = _coordinator.WebViewDataDirectory;
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(400).ConfigureAwait(false);
+                    try
+                    {
+                        if (Directory.Exists(dataDir))
+                        {
+                            Directory.Delete(dataDir, recursive: true);
+                        }
+                    }
+                    catch
+                    {
+                        // Locked files will be cleared on next logout/launch
+                    }
+                });
+            }
         }
 
-        private async Task EnsureInitializedAsync()
+        private async Task EnsureInitializedAsync(bool restoreCookies)
         {
-            if (TuWebView.CoreWebView2 is null)
+            if (_activeWebView is not null && _activeWebView.CoreWebView2 is not null)
             {
-                await TuWebView.EnsureCoreWebView2Async();
+                return;
             }
 
-            if (!_eventsAttached && TuWebView.CoreWebView2 is not null)
+            int gen = Interlocked.Increment(ref _lifecycleGen);
+            PnlStarting.Visibility = Visibility.Visible;
+            PrgStarting.IsActive = true;
+
+            try
             {
-                TuWebView.CoreWebView2.NavigationCompleted += CoreWebView2_NavigationCompleted;
-                TuWebView.CoreWebView2.SourceChanged += (_, _) => TxtUrl.Text = TuWebView.CoreWebView2.Source;
-                _eventsAttached = true;
+                if (_coordinator is not null)
+                {
+                    Directory.CreateDirectory(_coordinator.WebViewDataDirectory);
+                    Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", _coordinator.WebViewDataDirectory);
+                }
+
+                WebView2 wv = new();
+                _activeWebView = wv;
+                WebViewHost.Child = wv;
+
+                await wv.EnsureCoreWebView2Async();
+
+                if (gen != Volatile.Read(ref _lifecycleGen) || _activeWebView != wv || wv.CoreWebView2 is null)
+                {
+                    wv.Close();
+                    return;
+                }
+
+                _navCompletedHandler = CoreWebView2_NavigationCompleted;
+                _sourceChangedHandler = (_, _) =>
+                {
+                    if (_activeWebView?.CoreWebView2 is { } core)
+                    {
+                        TxtUrl.Text = core.Source;
+                    }
+                };
+                wv.CoreWebView2.NavigationCompleted += _navCompletedHandler;
+                wv.CoreWebView2.SourceChanged += _sourceChangedHandler;
+
+                if (restoreCookies && _coordinator is not null)
+                {
+                    List<StoredCookie> cookies = await _coordinator.GetActiveCookiesForWebViewAsync();
+                    InjectCookiesIntoManager(wv.CoreWebView2.CookieManager, cookies);
+                }
             }
+            finally
+            {
+                if (gen == Volatile.Read(ref _lifecycleGen))
+                {
+                    PrgStarting.IsActive = false;
+                    PnlStarting.Visibility = Visibility.Collapsed;
+                }
+            }
+        }
+
+        private async Task CloseAndTeardownAsync(bool saveCookies)
+        {
+            int gen = Interlocked.Increment(ref _lifecycleGen);
+            _isLoginMode = false;
+            Visibility = Visibility.Collapsed;
+            PnlStarting.Visibility = Visibility.Collapsed;
+            PrgStarting.IsActive = false;
+
+            WebView2? wv = _activeWebView;
+            _activeWebView = null;
+            WebViewHost.Child = null;
+
+            if (wv is null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (saveCookies && _coordinator is not null && wv.CoreWebView2 is not null)
+                {
+                    List<StoredCookie> cookies = await ExtractCookiesFromManagerAsync(wv.CoreWebView2);
+                    await _coordinator.SyncCookiesFromWebViewAsync(cookies);
+                }
+            }
+            catch
+            {
+                // Best-effort cookie preservation before teardown
+            }
+
+            try
+            {
+                if (wv.CoreWebView2 is not null)
+                {
+                    if (_navCompletedHandler is not null)
+                    {
+                        wv.CoreWebView2.NavigationCompleted -= _navCompletedHandler;
+                    }
+                    if (_sourceChangedHandler is not null)
+                    {
+                        wv.CoreWebView2.SourceChanged -= _sourceChangedHandler;
+                    }
+                }
+            }
+            catch
+            {
+                // CoreWebView2 may already be closing
+            }
+            finally
+            {
+                _navCompletedHandler = null;
+                _sourceChangedHandler = null;
+            }
+
+            try
+            {
+                wv.Close();
+            }
+            catch
+            {
+                // Ignore teardown errors
+            }
+
+            // Prompt finalization of WebView2 COM controller RCWs so msedgewebview2.exe exits promptly
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(350).ConfigureAwait(false);
+                if (gen != Volatile.Read(ref _lifecycleGen)) return;
+                GC.Collect(2, GCCollectionMode.Forced, blocking: false);
+                GC.WaitForPendingFinalizers();
+                if (gen != Volatile.Read(ref _lifecycleGen)) return;
+                GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+            });
         }
 
         private async void CoreWebView2_NavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
@@ -173,7 +332,7 @@ namespace StudyCompanion.Views
 
         private async Task CaptureCookiesAsync()
         {
-            if (TuWebView.CoreWebView2 is null)
+            if (_activeWebView?.CoreWebView2 is null)
             {
                 return;
             }
@@ -183,34 +342,7 @@ namespace StudyCompanion.Views
 
             try
             {
-                List<StoredCookie> collected = new();
-                HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
-
-                foreach (string origin in CookieOrigins)
-                {
-                    var cookies = await TuWebView.CoreWebView2.CookieManager.GetCookiesAsync(origin);
-                    foreach (CoreWebView2Cookie c in cookies)
-                    {
-                        string key = $"{c.Domain}|{c.Path}|{c.Name}";
-                        if (!seen.Add(key)) continue;
-
-                        DateTimeOffset? expiresUtc = !c.IsSession && c.Expires > 0
-                            ? DateTimeOffset.FromUnixTimeSeconds((long)Math.Floor(c.Expires))
-                            : null;
-
-                        collected.Add(new StoredCookie
-                        {
-                            Name = c.Name,
-                            Value = c.Value,
-                            Domain = c.Domain,
-                            Path = c.Path,
-                            Secure = c.IsSecure,
-                            HttpOnly = c.IsHttpOnly,
-                            ExpiresUtc = expiresUtc
-                        });
-                    }
-                }
-
+                List<StoredCookie> collected = await ExtractCookiesFromManagerAsync(_activeWebView.CoreWebView2);
                 if (CookiesCaptured is not null)
                 {
                     await CookiesCaptured.Invoke(_pendingProfile ?? new UserCredentials(), collected);
@@ -222,6 +354,74 @@ namespace StudyCompanion.Views
             }
         }
 
+        private static async Task<List<StoredCookie>> ExtractCookiesFromManagerAsync(CoreWebView2 core)
+        {
+            List<StoredCookie> collected = new();
+            HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string origin in CookieOrigins)
+            {
+                var cookies = await core.CookieManager.GetCookiesAsync(origin);
+                foreach (CoreWebView2Cookie c in cookies)
+                {
+                    string key = $"{c.Domain}|{c.Path}|{c.Name}";
+                    if (!seen.Add(key)) continue;
+
+                    DateTimeOffset? expiresUtc = !c.IsSession && c.Expires > 0
+                        ? DateTimeOffset.FromUnixTimeSeconds((long)Math.Floor(c.Expires))
+                        : null;
+
+                    collected.Add(new StoredCookie
+                    {
+                        Name = c.Name,
+                        Value = c.Value,
+                        Domain = c.Domain,
+                        Path = c.Path,
+                        Secure = c.IsSecure,
+                        HttpOnly = c.IsHttpOnly,
+                        ExpiresUtc = expiresUtc
+                    });
+                }
+            }
+
+            return collected;
+        }
+
+        private static void InjectCookiesIntoManager(CoreWebView2CookieManager manager, IEnumerable<StoredCookie> cookies)
+        {
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            foreach (StoredCookie sc in cookies)
+            {
+                if (string.IsNullOrWhiteSpace(sc.Name) || string.IsNullOrWhiteSpace(sc.Domain))
+                {
+                    continue;
+                }
+
+                if (sc.ExpiresUtc.HasValue && sc.ExpiresUtc.Value <= now)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    string path = string.IsNullOrWhiteSpace(sc.Path) ? "/" : sc.Path;
+                    CoreWebView2Cookie wvCookie = manager.CreateCookie(sc.Name, sc.Value ?? string.Empty, sc.Domain.Trim(), path);
+                    wvCookie.IsSecure = sc.Secure;
+                    wvCookie.IsHttpOnly = sc.HttpOnly;
+                    if (sc.ExpiresUtc.HasValue)
+                    {
+                        wvCookie.Expires = sc.ExpiresUtc.Value.ToUnixTimeSeconds();
+                    }
+
+                    manager.AddOrUpdateCookie(wvCookie);
+                }
+                catch
+                {
+                    // Skip cookies rejected by Chromium domain rules
+                }
+            }
+        }
+
         private void BtnClose_Click(object sender, RoutedEventArgs e)
         {
             HideOverlay();
@@ -229,4 +429,3 @@ namespace StudyCompanion.Views
         }
     }
 }
-

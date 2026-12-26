@@ -26,14 +26,13 @@ namespace StudyCompanion
         private readonly NavigationHistory _navHistory = new();
         private readonly BackdropHelper _backdropHelper = new();
         private readonly DispatcherQueueTimer _autoSyncTimer;
-        private readonly DispatcherQueueTimer _countdownTimer;
+        private readonly DispatcherQueueTimer _clockTimer;
 
         private readonly DashboardView _dashboardView = new();
         private readonly TimetableView _timetableView = new();
         private readonly CoursesView _coursesView = new();
         private readonly AssignmentsView _assignmentsView = new();
         private readonly ExamsView _examsView = new();
-        private readonly DocumentsView _documentsView = new();
         private readonly WebmailView _webmailView = new();
         private readonly EctsView _ectsView = new();
         private readonly SettingsHelpView _settingsHelpView = new();
@@ -43,10 +42,11 @@ namespace StudyCompanion
 
         private bool _isInitialized;
         private bool _isSyncing;
-        private bool _suppressAutoSyncEvent;
+        private bool _autoSyncEnabled = true;
         private bool _suppressNavSelectionEvent;
-        private string _activeSection = "Dashboard";
+        private string _activeSection = NavKeys.Heute;
         private string _searchQuery = string.Empty;
+        private ExternalLinkMode _defaultLinkMode = ExternalLinkMode.WebView;
         private CancellationTokenSource? _syncCts;
 
         public MainWindow()
@@ -54,25 +54,32 @@ namespace StudyCompanion
             _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
             _autoSyncTimer = _dispatcherQueue.CreateTimer();
-            _autoSyncTimer.Interval = TimeSpan.FromMinutes(5);
+            _autoSyncTimer.Interval = TimeSpan.FromMinutes(60);
             _autoSyncTimer.Tick += async (_, _) =>
             {
-                if (_coordinator.CurrentCredentials is not null && TglAutoSync.IsOn && !_isSyncing)
+                if (_coordinator.CurrentCredentials is not null && _autoSyncEnabled && !_isSyncing)
                 {
-                    await RunSyncAsync(showSpinner: false);
+                    await RunSyncAsync();
                 }
             };
 
-            _countdownTimer = _dispatcherQueue.CreateTimer();
-            _countdownTimer.Interval = TimeSpan.FromSeconds(30);
-            _countdownTimer.Tick += (_, _) => _dashboardView.UpdateCountdown();
+            _clockTimer = _dispatcherQueue.CreateTimer();
+            _clockTimer.Interval = TimeSpan.FromMinutes(1);
+            _clockTimer.Tick += (_, _) =>
+            {
+                if (_activeSection == NavKeys.Plan)
+                {
+                    _timetableView.RefreshCurrentTimeLine();
+                }
+            };
 
             InitializeComponent();
 
-            // Apply saved theme & navigation mode synchronously BEFORE first paint
+            // Apply saved preferences synchronously before first paint
             UiPreferences savedPrefs = _coordinator.LoadUiPreferencesSync();
             ApplyTheme(savedPrefs.Theme);
             ApplyNavigationMode(savedPrefs.NavigationMode);
+            _defaultLinkMode = ParseLinkMode(savedPrefs.LinkTarget);
 
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
@@ -103,7 +110,7 @@ namespace StudyCompanion
             Closed += (_, _) =>
             {
                 _autoSyncTimer.Stop();
-                _countdownTimer.Stop();
+                _clockTimer.Stop();
                 _syncCts?.Cancel();
                 _syncCts?.Dispose();
                 _backdropHelper.Dispose();
@@ -115,10 +122,16 @@ namespace StudyCompanion
 
         private void RootGrid_Loaded(object sender, RoutedEventArgs e)
         {
+            if (NavView.SettingsItem is NavigationViewItem settingsItem)
+            {
+                settingsItem.Content = "Einstellungen";
+                ToolTipService.SetToolTip(settingsItem, "Einstellungen");
+            }
+
             _backdropHelper.UpdateTheme(RootGrid.ActualTheme);
         }
 
-        // Workaround from WinUI-Gallery for WinUI issue #9934 (seamless TitleBar -> NavigationView border)
+        // Seamless TitleBar -> NavigationView border alignment (WinUI-Gallery workaround)
         private void AdjustNavigationViewMargin(bool force = false)
         {
             if (_windowPresenter is null || (_windowPresenter.State == _currentWindowState && !force))
@@ -134,7 +147,9 @@ namespace StudyCompanion
 
         private void WireChildViews()
         {
-            _documentsView.Initialize(_coordinator);
+            WebOverlay.Initialize(_coordinator);
+            _timetableView.Initialize(_coordinator);
+            _coursesView.Initialize(_coordinator);
             _webmailView.Initialize(_coordinator);
             _ectsView.Initialize(_coordinator);
 
@@ -144,41 +159,96 @@ namespace StudyCompanion
             WebOverlay.ClosedRequested += UpdateNavigationChrome;
 
             _dashboardView.NavigateRequested += s => SwitchSection(s);
-            _dashboardView.OpenDocumentRequested += OpenDocumentInNativeViewer;
-            _dashboardView.OpenMailRequested += OpenMailInNativeReader;
-            _dashboardView.AssignmentProgressChanged += async (id, pct) =>
+            _dashboardView.OpenExternalLinkRequested += OpenExternalLink;
+            _dashboardView.AssignmentCompletedToggled += async (id, completed) =>
             {
-                await _coordinator.SaveAssignmentProgressAsync(id, pct);
-                EnqueueOnUiThread(UpdateHeaderAndSidebar);
+                await _coordinator.SetAssignmentCompletedAsync(id, completed);
+                EnqueueOnUiThread(() =>
+                {
+                    UpdateBadgesAndSyncStatus();
+                    _dashboardView.Render(_coordinator.CurrentData, _searchQuery);
+                });
             };
 
-            _timetableView.OpenUrlRequested += (url, title) => _ = WebOverlay.OpenUrlAsync(url, title);
-            _coursesView.OpenDocumentRequested += OpenDocumentInNativeViewer;
-            _coursesView.OpenUrlRequested += (url, title) => _ = WebOverlay.OpenUrlAsync(url, title);
-            _assignmentsView.OpenUrlRequested += (url, title) => _ = WebOverlay.OpenUrlAsync(url, title);
-            _assignmentsView.ProgressChanged += async (id, pct) =>
+            _timetableView.OpenExternalLinkRequested += OpenExternalLink;
+            _timetableView.TimetableChanged += RenderAll;
+
+            _coursesView.OpenExternalLinkRequested += OpenExternalLink;
+            _coursesView.ViewerStateChanged += UpdateNavigationChrome;
+
+            _assignmentsView.OpenExternalLinkRequested += OpenExternalLink;
+            _assignmentsView.CompletedToggled += async (id, completed) =>
             {
-                await _coordinator.SaveAssignmentProgressAsync(id, pct);
-                EnqueueOnUiThread(UpdateHeaderAndSidebar);
+                await _coordinator.SetAssignmentCompletedAsync(id, completed);
+                EnqueueOnUiThread(() =>
+                {
+                    UpdateBadgesAndSyncStatus();
+                    _assignmentsView.Render(_coordinator.CurrentData, _searchQuery);
+                });
             };
-            _examsView.OpenUrlRequested += (url, title) => _ = WebOverlay.OpenUrlAsync(url, title);
-            _webmailView.OpenUrlRequested += (url, title) => _ = WebOverlay.OpenUrlAsync(url, title);
-            _ectsView.EctsDataChanged += UpdateHeaderAndSidebar;
+
+            _examsView.OpenExternalLinkRequested += OpenExternalLink;
+
+            _webmailView.OpenExternalLinkRequested += OpenExternalLink;
+            _webmailView.DetailStateChanged += UpdateNavigationChrome;
+
+            _ectsView.EctsDataChanged += UpdateBadgesAndSyncStatus;
 
             _settingsHelpView.ReauthRequested += async () =>
                 await OpenWebViewLoginAsync(_coordinator.CurrentCredentials ?? new UserCredentials());
-            _settingsHelpView.LogoutRequested += () => BtnLogout_Click(this, new RoutedEventArgs());
+            _settingsHelpView.LogoutRequested += () => Logout_Click();
             _settingsHelpView.ThemeChanged += async theme =>
             {
                 ApplyTheme(theme);
-                await _coordinator.SaveUiPreferencesAsync(theme, GetCurrentNavModeString());
+                await _coordinator.SaveUiPreferencesAsync(theme, GetCurrentNavModeString(), GetCurrentLinkTargetString());
             };
             _settingsHelpView.NavigationModeChanged += async mode =>
             {
                 ApplyNavigationMode(mode);
-                await _coordinator.SaveUiPreferencesAsync(GetCurrentThemeString(), mode);
+                await _coordinator.SaveUiPreferencesAsync(GetCurrentThemeString(), mode, GetCurrentLinkTargetString());
             };
+            _settingsHelpView.LinkTargetChanged += async target =>
+            {
+                _defaultLinkMode = ParseLinkMode(target);
+                await _coordinator.SaveUiPreferencesAsync(GetCurrentThemeString(), GetCurrentNavModeString(), target);
+            };
+            _settingsHelpView.AutoSyncChanged += async enabled =>
+            {
+                _autoSyncEnabled = enabled;
+                if (enabled) _autoSyncTimer.Start();
+                else _autoSyncTimer.Stop();
+                await _coordinator.SaveAutoSyncAsync(enabled);
+                UpdateSyncInfoBar();
+            };
+            _settingsHelpView.IcsUrlUpdated += RenderAll;
         }
+
+        private void OpenExternalLink(string url, string title, ExternalLinkMode? modeOverride = null)
+        {
+            if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
+            {
+                return;
+            }
+
+            ExternalLinkMode effective = modeOverride ?? _defaultLinkMode;
+            if (effective == ExternalLinkMode.SystemBrowser)
+            {
+                _ = Windows.System.Launcher.LaunchUriAsync(uri);
+            }
+            else
+            {
+                _ = WebOverlay.OpenUrlAsync(url, title);
+                UpdateNavigationChrome();
+            }
+        }
+
+        private static ExternalLinkMode ParseLinkMode(string? raw) =>
+            string.Equals(raw, "SystemBrowser", StringComparison.OrdinalIgnoreCase)
+                ? ExternalLinkMode.SystemBrowser
+                : ExternalLinkMode.WebView;
+
+        private string GetCurrentLinkTargetString() =>
+            _defaultLinkMode == ExternalLinkMode.SystemBrowser ? "SystemBrowser" : "WebView";
 
         private void ApplyTheme(string theme)
         {
@@ -362,13 +432,12 @@ namespace StudyCompanion
         private void ShowLoginView()
         {
             _autoSyncTimer.Stop();
-            _countdownTimer.Stop();
+            _clockTimer.Stop();
             NavView.Visibility = Visibility.Collapsed;
             WebOverlay.HideOverlay();
             SearchBox.Visibility = Visibility.Collapsed;
             AppTitleBar.IsBackButtonVisible = false;
             AppTitleBar.IsPaneToggleButtonVisible = false;
-            BtnForward.Visibility = Visibility.Collapsed;
             LoginScreen.Visibility = Visibility.Visible;
         }
 
@@ -381,118 +450,91 @@ namespace StudyCompanion
 
             if (_coordinator.CurrentCredentials is { } creds)
             {
-                _suppressAutoSyncEvent = true;
-                TglAutoSync.IsOn = creds.AutoSyncEnabled;
-                _suppressAutoSyncEvent = false;
+                _autoSyncEnabled = creds.AutoSyncEnabled;
                 ApplyTheme(creds.PreferredTheme);
                 ApplyNavigationMode(creds.PreferredNavigationMode);
+                _defaultLinkMode = ParseLinkMode(creds.PreferredLinkTarget);
             }
 
             UpdatePaneToggleVisibility();
-            if (TglAutoSync.IsOn) _autoSyncTimer.Start();
-            _countdownTimer.Start();
-            _navHistory.Reset("Dashboard");
-            SwitchSection("Dashboard", recordHistory: false);
+            if (_autoSyncEnabled) _autoSyncTimer.Start();
+            _clockTimer.Start();
+            _navHistory.Reset(NavKeys.Heute);
+            SwitchSection(NavKeys.Heute, recordHistory: false);
         }
 
-        private void OpenDocumentInNativeViewer(DocumentItem doc)
-        {
-            SwitchSection("PDFs & Dokumente");
-            _ = _documentsView.OpenDocumentAsync(doc);
-        }
-
-        private void OpenMailInNativeReader(MailSummary mail)
-        {
-            SwitchSection("TU-Webmail");
-            _ = _webmailView.OpenMailAsync(mail);
-        }
-
-        private void SwitchSection(string section, bool recordHistory = true)
+        private void SwitchSection(string sectionKey, bool recordHistory = true)
         {
             if (recordHistory)
             {
-                _navHistory.NavigateTo(section);
+                _navHistory.NavigateTo(sectionKey);
             }
 
-            _activeSection = section;
-            SyncNavViewSelection(section);
+            _activeSection = sectionKey;
+            SyncNavViewSelection(sectionKey);
             UpdateNavigationChrome();
 
             TuDashboardData data = _coordinator.CurrentData;
-            if (section == "Dashboard")
-            {
-                string first = (string.IsNullOrWhiteSpace(data.DisplayName) ? "TU-Nutzer" : data.DisplayName)
-                    .Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "TU-Nutzer";
-                TxtPageTitle.Text = $"Willkommen zurück, {first}";
-            }
-            else
-            {
-                TxtPageTitle.Text = section;
-            }
+            CourseColorHelper.RebuildMap(data);
 
-            switch (section)
+            switch (sectionKey)
             {
-                case "Dashboard":
+                case NavKeys.Heute:
                     SectionHost.Content = _dashboardView;
                     _dashboardView.Render(data, _searchQuery);
                     break;
-                case "Stundenplan & MOSES":
+                case NavKeys.Plan:
                     SectionHost.Content = _timetableView;
                     _timetableView.Render(data, _searchQuery);
                     break;
-                case "Kurse & ISIS":
-                    SectionHost.Content = _coursesView;
-                    _coursesView.Render(data, _searchQuery);
-                    break;
-                case "Abgaben & Aufgaben":
+                case NavKeys.Abgaben:
                     SectionHost.Content = _assignmentsView;
                     _assignmentsView.Render(data, _searchQuery);
                     break;
-                case "Prüfungen & Klausuren":
+                case NavKeys.Kurse:
+                    SectionHost.Content = _coursesView;
+                    _coursesView.Render(data, _searchQuery);
+                    break;
+                case NavKeys.Pruefungen:
                     SectionHost.Content = _examsView;
                     _examsView.Render(data, _searchQuery);
                     break;
-                case "ECTS & Fortschritt":
+                case NavKeys.Lp:
                     SectionHost.Content = _ectsView;
                     _ectsView.Render(data, _searchQuery);
                     break;
-                case "PDFs & Dokumente":
-                    SectionHost.Content = _documentsView;
-                    _documentsView.Render(data, _searchQuery);
-                    break;
-                case "TU-Webmail":
+                case NavKeys.Mail:
                     SectionHost.Content = _webmailView;
                     _webmailView.Render(data, _searchQuery);
                     break;
-                case "Einstellungen":
+                case NavKeys.Einstellungen:
                     SectionHost.Content = _settingsHelpView;
-                    _settingsHelpView.RenderSettings(_coordinator, GetCurrentThemeString(), GetCurrentNavModeString());
-                    break;
-                case "Hilfe":
-                    SectionHost.Content = _settingsHelpView;
-                    _settingsHelpView.RenderHelp(_coordinator);
+                    _settingsHelpView.RenderSettings(
+                        _coordinator,
+                        GetCurrentThemeString(),
+                        GetCurrentNavModeString(),
+                        GetCurrentLinkTargetString(),
+                        _autoSyncEnabled);
                     break;
             }
         }
 
-        private void SyncNavViewSelection(string section)
+        private void SyncNavViewSelection(string sectionKey)
         {
             _suppressNavSelectionEvent = true;
             try
             {
-                NavView.SelectedItem = section switch
+                NavView.SelectedItem = sectionKey switch
                 {
-                    "Dashboard" => NavDashboard,
-                    "Stundenplan & MOSES" => NavTimetable,
-                    "Kurse & ISIS" => NavCourses,
-                    "Abgaben & Aufgaben" => NavAssignments,
-                    "Prüfungen & Klausuren" => NavExams,
-                    "ECTS & Fortschritt" => NavEcts,
-                    "PDFs & Dokumente" => NavDocuments,
-                    "TU-Webmail" => NavWebmail,
-                    "Hilfe" => NavHelp,
-                    "Einstellungen" => NavView.SettingsItem,
-                    _ => NavDashboard
+                    NavKeys.Heute => NavHeute,
+                    NavKeys.Plan => NavPlan,
+                    NavKeys.Abgaben => NavAbgaben,
+                    NavKeys.Kurse => NavKurse,
+                    NavKeys.Pruefungen => NavPruefungen,
+                    NavKeys.Lp => NavLp,
+                    NavKeys.Mail => NavMail,
+                    NavKeys.Einstellungen => NavView.SettingsItem,
+                    _ => NavHeute
                 };
             }
             finally
@@ -503,50 +545,48 @@ namespace StudyCompanion
 
         private void RenderAll()
         {
-            UpdateHeaderAndSidebar();
-            UpdateSyncStatusInfoBar();
+            CourseColorHelper.RebuildMap(_coordinator.CurrentData);
+            UpdateBadgesAndSyncStatus();
+            UpdateSyncInfoBar();
             SwitchSection(_activeSection, recordHistory: false);
         }
 
-        private void UpdateHeaderAndSidebar()
+        private void UpdateBadgesAndSyncStatus()
         {
             TuDashboardData data = _coordinator.CurrentData;
-            string name = string.IsNullOrWhiteSpace(data.DisplayName) ? "TU-Nutzer" : data.DisplayName;
-            string lastSync = data.LastSyncedAt.HasValue ? $"{data.LastSyncedAt.Value.ToLocalTime():HH:mm} Uhr" : "noch nicht";
 
-            TxtSubtitle.Text = $"{data.CurrentSemester.DisplayName} • Letzter Sync: {lastSync}";
-            TxtSemesterPill.Text = data.CurrentSemester.ShortCode;
-            TxtSidebarUserName.Text = name;
-            TxtSidebarStudyProgram.Text = string.IsNullOrWhiteSpace(data.StudyProgram) ? "TU Berlin" : data.StudyProgram;
-            ProfileAvatar.DisplayName = name;
-
-            int openAssign = data.Assignments.Count(a => !a.IsSubmitted);
+            int openAssign = data.Assignments.Count(a => a.IsOpen);
             BdgAssignments.Value = openAssign;
             BdgAssignments.Visibility = openAssign > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-            BdgExams.Value = data.RegisteredExams.Count;
-            BdgExams.Visibility = data.RegisteredExams.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-            BdgEcts.Value = data.EctsSummary.EarnedCredits;
-            BdgEcts.Visibility = data.EctsSummary.EarnedCredits > 0 ? Visibility.Visible : Visibility.Collapsed;
-
             BdgWebmail.Value = data.UnreadMailCount;
             BdgWebmail.Visibility = data.UnreadMailCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            if (_isSyncing)
+            {
+                NavSync.Content = "Wird abgeglichen…";
+                ToolTipService.SetToolTip(NavSync, "Daten werden abgeglichen…");
+            }
+            else if (data.LastSyncedAt.HasValue)
+            {
+                string label = $"Aktualisiert {data.LastSyncedAt.Value.ToLocalTime():HH:mm} Uhr";
+                NavSync.Content = label;
+                ToolTipService.SetToolTip(NavSync, $"{label} – klicken zum erneuten Abgleich");
+            }
+            else
+            {
+                NavSync.Content = "Jetzt abgleichen";
+                ToolTipService.SetToolTip(NavSync, "Daten von ISIS, MOSES und Mail abgleichen");
+            }
         }
 
-        private void UpdateSyncStatusInfoBar()
+        private void UpdateSyncInfoBar()
         {
             TuDashboardData data = _coordinator.CurrentData;
-            if (!TglAutoSync.IsOn)
-            {
-                ShowInfoBar(InfoBarSeverity.Warning, "Sync pausiert", "Auto-Sync ist deaktiviert.");
-                return;
-            }
-
             List<string> connected = new();
             if (data.IsisConnected) connected.Add("ISIS");
             if (data.MosesConnected) connected.Add("MOSES");
-            if (data.WebmailConnected) connected.Add("Webmail");
+            if (data.WebmailConnected) connected.Add("Mail");
 
             if (connected.Count == 3)
             {
@@ -558,7 +598,11 @@ namespace StudyCompanion
             }
             else if (data.LastSyncedAt.HasValue)
             {
-                ShowInfoBar(InfoBarSeverity.Error, "Nicht verbunden", "Bitte erneut anmelden.");
+                ShowInfoBar(InfoBarSeverity.Error, "Nicht verbunden", "Bitte in den Einstellungen erneut anmelden.");
+            }
+            else
+            {
+                InfSyncStatus.IsOpen = false;
             }
         }
 
@@ -573,16 +617,20 @@ namespace StudyCompanion
         private void UpdateNavigationChrome()
         {
             bool overlayOpen = WebOverlay.Visibility == Visibility.Visible;
-            AppTitleBar.IsBackButtonVisible = NavView.Visibility == Visibility.Visible && (_navHistory.CanGoBack || overlayOpen);
-            BtnForward.Visibility = NavView.Visibility == Visibility.Visible && (_navHistory.CanGoForward || overlayOpen)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            bool pdfOpen = _activeSection == NavKeys.Kurse && _coursesView.IsPdfViewerOpen;
+            bool mailDetailOpen = _activeSection == NavKeys.Mail && _webmailView.IsMobileDetailOpen;
+
+            AppTitleBar.IsBackButtonVisible =
+                NavView.Visibility == Visibility.Visible &&
+                (_navHistory.CanGoBack || overlayOpen || pdfOpen || mailDetailOpen);
         }
 
         private void NavigateBack()
         {
             if (LoginScreen.Visibility == Visibility.Visible) return;
             if (WebOverlay.TryGoBackOrClose()) { UpdateNavigationChrome(); return; }
+            if (_activeSection == NavKeys.Kurse && _coursesView.TryClosePdfViewer()) { UpdateNavigationChrome(); return; }
+            if (_activeSection == NavKeys.Mail && _webmailView.TryCloseMobileDetail()) { UpdateNavigationChrome(); return; }
             if (_navHistory.TryGoBack(out string prev)) SwitchSection(prev, recordHistory: false);
         }
 
@@ -596,17 +644,18 @@ namespace StudyCompanion
         private void AppTitleBar_BackRequested(TitleBar sender, object args) => NavigateBack();
         private void AppTitleBar_PaneToggleRequested(TitleBar sender, object args) => NavView.IsPaneOpen = !NavView.IsPaneOpen;
         private void NavView_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args) => UpdatePaneToggleVisibility();
-        private void BtnForward_Click(object sender, RoutedEventArgs e) => NavigateForward();
 
         private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
         {
             if (!_isInitialized || _suppressNavSelectionEvent) return;
             if (args.IsSettingsSelected)
             {
-                SwitchSection("Einstellungen");
+                SwitchSection(NavKeys.Einstellungen);
                 return;
             }
-            if (args.SelectedItemContainer is NavigationViewItem item && item.Tag is string tag && !tag.StartsWith("Action", StringComparison.Ordinal))
+            if (args.SelectedItemContainer is NavigationViewItem item &&
+                item.Tag is string tag &&
+                !tag.StartsWith("Action", StringComparison.Ordinal))
             {
                 SwitchSection(tag);
             }
@@ -614,9 +663,10 @@ namespace StudyCompanion
 
         private async void NavView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
         {
-            if (args.InvokedItemContainer?.Tag is not string tag) return;
-            if (tag == "ActionSync") await RunSyncAsync(showSpinner: true);
-            else if (tag == "ActionLogout") BtnLogout_Click(this, new RoutedEventArgs());
+            if (args.InvokedItemContainer?.Tag is string tag && tag == "ActionSync")
+            {
+                await RunSyncAsync();
+            }
         }
 
         private void CtrlF_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -638,9 +688,7 @@ namespace StudyCompanion
             else if (props.IsXButton2Pressed) { NavigateForward(); e.Handled = true; }
         }
 
-        private async void BtnSyncNow_Click(object sender, RoutedEventArgs e) => await RunSyncAsync(showSpinner: true);
-
-        private async Task RunSyncAsync(bool showSpinner)
+        private async Task RunSyncAsync()
         {
             if (_isSyncing) return;
             _isSyncing = true;
@@ -650,8 +698,8 @@ namespace StudyCompanion
 
             EnqueueOnUiThread(() =>
             {
-                BtnSyncNow.IsEnabled = false;
-                if (showSpinner) { PrgSyncBusy.IsActive = true; PrgSyncBusy.Visibility = Visibility.Visible; }
+                UpdateBadgesAndSyncStatus();
+                SyncSpinStoryboard.Begin();
             });
 
             try
@@ -660,15 +708,18 @@ namespace StudyCompanion
                 EnqueueOnUiThread(RenderAll);
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { EnqueueOnUiThread(() => ShowInfoBar(InfoBarSeverity.Error, "Sync-Fehler", ex.Message)); }
+            catch (Exception ex)
+            {
+                EnqueueOnUiThread(() => ShowInfoBar(InfoBarSeverity.Error, "Abgleich fehlgeschlagen", ex.Message));
+            }
             finally
             {
                 _isSyncing = false;
                 EnqueueOnUiThread(() =>
                 {
-                    BtnSyncNow.IsEnabled = true;
-                    PrgSyncBusy.IsActive = false;
-                    PrgSyncBusy.Visibility = Visibility.Collapsed;
+                    SyncSpinStoryboard.Stop();
+                    SyncIconRotate.Angle = 0;
+                    UpdateBadgesAndSyncStatus();
                 });
             }
         }
@@ -680,16 +731,7 @@ namespace StudyCompanion
             SwitchSection(_activeSection, recordHistory: false);
         }
 
-        private async void TglAutoSync_Toggled(object sender, RoutedEventArgs e)
-        {
-            if (!_isInitialized || _suppressAutoSyncEvent || InfSyncStatus is null || _autoSyncTimer is null) return;
-            if (TglAutoSync.IsOn) _autoSyncTimer.Start();
-            else _autoSyncTimer.Stop();
-            await _coordinator.SaveAutoSyncAsync(TglAutoSync.IsOn);
-            UpdateSyncStatusInfoBar();
-        }
-
-        private async void BtnLogout_Click(object sender, RoutedEventArgs e)
+        private async void Logout_Click()
         {
             ContentDialog dialog = new()
             {
@@ -704,18 +746,19 @@ namespace StudyCompanion
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
 
             _autoSyncTimer.Stop();
-            _countdownTimer.Stop();
+            _clockTimer.Stop();
             _syncCts?.Cancel();
             await _coordinator.LogoutAsync();
-            WebOverlay.ClearCookies();
+            await WebOverlay.ClearSessionAndStorageAsync();
+            _coursesView.ResetSelection();
 
             EnqueueOnUiThread(() =>
             {
                 LoginScreen.ClearSensitiveFields();
                 SearchBox.Text = string.Empty;
                 _searchQuery = string.Empty;
-                _activeSection = "Dashboard";
-                _navHistory.Reset("Dashboard");
+                _activeSection = NavKeys.Heute;
+                _navHistory.Reset(NavKeys.Heute);
                 ShowLoginView();
                 LoginScreen.ShowStatus(InfoBarSeverity.Success, "Abgemeldet", "Deine Sitzung und gespeicherten Daten wurden entfernt.");
             });
