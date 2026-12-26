@@ -9,15 +9,15 @@
   IgnorableNamespaces="uap uap10 rescap">
 
   <Identity
-    Name="StudyCompanion.TUBerlin"
-    Publisher="CN=Ahmet Elmaci"
-    Version="1.0.1.0" />
+    Name="Izuuno.TUCompanion"
+    Publisher="CN=AB27C497-3965-495E-9CA0-4E566901A95D"
+    Version="1.1.6.0" />
 
-  <mp:PhoneIdentity PhoneProductId="f391c1db-fdf7-4558-9e90-70a91c61cd0d" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
+  <mp:PhoneIdentity PhoneProductId="29185e09-95e5-47a2-8d3e-f3b8ae122d35" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
     <DisplayName>TU Companion</DisplayName>
-    <PublisherDisplayName>Ahmet Elmaci</PublisherDisplayName>
+    <PublisherDisplayName>Izuuno</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <uap10:PackageIntegrity>
       <uap10:Content Enforcement="on"/>
