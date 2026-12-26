@@ -6,14 +6,16 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel
-            x:Name="PnlContent"
-            MaxWidth="1064"
-            HorizontalAlignment="Stretch"
-            Spacing="{StaticResource SettingsCardSpacing}"
-            Padding="0,0,4,36">
-            <StackPanel.ChildrenTransitions>
-                <RepositionThemeTransition />
-            </StackPanel.ChildrenTransitions>
+            Padding="36,26,36,36"
+            Spacing="22"
+            MaxWidth="960"
+            HorizontalAlignment="Left">
+            <StackPanel Spacing="2">
+                <TextBlock Text="Einstellungen" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="Darstellung, Abgleich, Dateien und TU-Konto" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+            </StackPanel>
+
+            <StackPanel x:Name="PnlContent" Spacing="22" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

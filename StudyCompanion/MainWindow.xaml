@@ -10,27 +10,38 @@
         x:Name="RootGrid"
         KeyboardAcceleratorPlacementMode="Hidden"
         Loaded="RootGrid_Loaded">
+        <Grid.Resources>
+            <Storyboard x:Name="SyncSpinStoryboard" RepeatBehavior="Forever">
+                <DoubleAnimation
+                    Storyboard.TargetName="SyncIconRotate"
+                    Storyboard.TargetProperty="Angle"
+                    From="0"
+                    To="360"
+                    Duration="0:0:1" />
+            </Storyboard>
+        </Grid.Resources>
+
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="AccelBack_Invoked" />
             <KeyboardAccelerator Key="Right" Modifiers="Menu" Invoked="AccelForward_Invoked" />
         </Grid.KeyboardAccelerators>
+
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Official WinUI 3 TitleBar (matching microsoft/WinUI-Gallery) -->
+        <!-- Native WinUI 3 TitleBar -->
         <TitleBar
             x:Name="AppTitleBar"
             Grid.Row="0"
             Title="TU Companion"
-            Subtitle="TU Berlin"
             IsBackButtonVisible="False"
             IsPaneToggleButtonVisible="False"
             BackRequested="AppTitleBar_BackRequested"
             PaneToggleRequested="AppTitleBar_PaneToggleRequested">
             <TitleBar.Resources>
-                <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Stretch</HorizontalAlignment>
+                <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Center</HorizontalAlignment>
             </TitleBar.Resources>
             <TitleBar.IconSource>
                 <ImageIconSource x:Name="TitleBarIcon" ImageSource="ms-appx:///Assets/TuLogo.png" />
@@ -38,11 +49,12 @@
             <TitleBar.Content>
                 <AutoSuggestBox
                     x:Name="SearchBox"
-                    MaxWidth="480"
-                    HorizontalAlignment="Stretch"
+                    Width="420"
+                    MaxWidth="420"
+                    HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     KeyboardAcceleratorPlacementMode="Hidden"
-                    PlaceholderText="Suchen (ISIS, MOSES, PDFs, E-Mails...)"
+                    PlaceholderText="Suchen…"
                     QueryIcon="Find"
                     TextChanged="SearchBox_TextChanged"
                     Visibility="Collapsed">
@@ -51,21 +63,9 @@
                     </AutoSuggestBox.KeyboardAccelerators>
                 </AutoSuggestBox>
             </TitleBar.Content>
-            <TitleBar.RightHeader>
-                <Button
-                    x:Name="BtnForward"
-                    Padding="8,4"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource SubtleButtonStyle}"
-                    ToolTipService.ToolTip="Vorwärts (Alt+→)"
-                    Click="BtnForward_Click"
-                    Visibility="Collapsed">
-                    <FontIcon Glyph="&#xE72A;" FontSize="12" />
-                </Button>
-            </TitleBar.RightHeader>
         </TitleBar>
 
-        <!-- Official WinUI 3 NavigationView -->
+        <!-- Native WinUI 3 NavigationView (7 pages + Sync & Settings footer) -->
         <NavigationView
             x:Name="NavView"
             Grid.Row="1"
@@ -73,7 +73,7 @@
             IsPaneToggleButtonVisible="False"
             IsSettingsVisible="True"
             IsTabStop="False"
-            OpenPaneLength="272"
+            OpenPaneLength="236"
             PaneDisplayMode="Auto"
             Visibility="Collapsed"
             DisplayModeChanged="NavView_DisplayModeChanged"
@@ -81,62 +81,46 @@
             ItemInvoked="NavView_ItemInvoked">
 
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="NavDashboard" Content="Dashboard" Tag="Dashboard">
+                <NavigationViewItem x:Name="NavHeute" Content="Heute" Tag="heute">
                     <NavigationViewItem.Icon>
-                        <SymbolIcon Symbol="Home" />
+                        <FontIcon Glyph="&#xE80F;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <NavigationViewItemHeader Content="Studium" />
-
-                <NavigationViewItem x:Name="NavTimetable" Content="Stundenplan &amp; MOSES" Tag="Stundenplan &amp; MOSES">
+                <NavigationViewItem x:Name="NavPlan" Content="Stundenplan" Tag="plan">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE787;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <NavigationViewItem x:Name="NavCourses" Content="Kurse &amp; ISIS" Tag="Kurse &amp; ISIS">
+                <NavigationViewItem x:Name="NavAbgaben" Content="Abgaben" Tag="abgaben">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE7BE;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-
-                <NavigationViewItem x:Name="NavAssignments" Content="Abgaben &amp; Aufgaben" Tag="Abgaben &amp; Aufgaben">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE762;" />
+                        <FontIcon Glyph="&#xE9D5;" />
                     </NavigationViewItem.Icon>
                     <NavigationViewItem.InfoBadge>
                         <InfoBadge x:Name="BdgAssignments" Value="0" Visibility="Collapsed" />
                     </NavigationViewItem.InfoBadge>
                 </NavigationViewItem>
 
-                <NavigationViewItem x:Name="NavExams" Content="Prüfungen &amp; Klausuren" Tag="Prüfungen &amp; Klausuren">
+                <NavigationViewItem x:Name="NavKurse" Content="Kurse" Tag="kurse">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE82D;" />
-                    </NavigationViewItem.Icon>
-                    <NavigationViewItem.InfoBadge>
-                        <InfoBadge x:Name="BdgExams" Value="0" Visibility="Collapsed" />
-                    </NavigationViewItem.InfoBadge>
-                </NavigationViewItem>
-
-                <NavigationViewItem x:Name="NavEcts" Content="ECTS &amp; Fortschritt" Tag="ECTS &amp; Fortschritt">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE9D9;" />
-                    </NavigationViewItem.Icon>
-                    <NavigationViewItem.InfoBadge>
-                        <InfoBadge x:Name="BdgEcts" Value="0" Visibility="Collapsed" />
-                    </NavigationViewItem.InfoBadge>
-                </NavigationViewItem>
-
-                <NavigationViewItemHeader Content="Dateien &amp; Postfach" />
-
-                <NavigationViewItem x:Name="NavDocuments" Content="PDFs &amp; Dokumente" Tag="PDFs &amp; Dokumente">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE8A5;" />
+                        <FontIcon Glyph="&#xE7BE;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <NavigationViewItem x:Name="NavWebmail" Content="TU-Webmail" Tag="TU-Webmail">
+                <NavigationViewItem x:Name="NavPruefungen" Content="Prüfungen" Tag="pruefungen">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7C3;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItem x:Name="NavLp" Content="LP-Konto" Tag="lp">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D2;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItem x:Name="NavMail" Content="Mail" Tag="mail">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE715;" />
                     </NavigationViewItem.Icon>
@@ -146,84 +130,29 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 
-            <NavigationView.PaneFooter>
-                <Grid Padding="12,8" ColumnSpacing="10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <PersonPicture
-                        x:Name="ProfileAvatar"
-                        Grid.Column="0"
-                        Width="32"
-                        Height="32"
-                        Initials="TU" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                        <TextBlock
-                            x:Name="TxtSidebarUserName"
-                            Text="TU-Nutzer"
-                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                            FontSize="12"
-                            TextTrimming="CharacterEllipsis" />
-                        <TextBlock
-                            x:Name="TxtSidebarStudyProgram"
-                            Text="TU Berlin"
-                            Style="{StaticResource SecondaryCaptionTextBlockStyle}"
-                            TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Grid>
-            </NavigationView.PaneFooter>
-
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem Content="Synchronisieren" Tag="ActionSync" SelectsOnInvoked="False">
+                <NavigationViewItem
+                    x:Name="NavSync"
+                    Content="Jetzt abgleichen"
+                    Tag="ActionSync"
+                    SelectsOnInvoked="False"
+                    AutomationProperties.Name="Daten abgleichen">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE895;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="NavHelp" Content="Hilfe" Tag="Hilfe">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE897;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Abmelden" Tag="ActionLogout" SelectsOnInvoked="False">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xF3B1;" />
+                        <FontIcon x:Name="IcoSync" Glyph="&#xE895;" RenderTransformOrigin="0.5,0.5">
+                            <FontIcon.RenderTransform>
+                                <RotateTransform x:Name="SyncIconRotate" Angle="0" />
+                            </FontIcon.RenderTransform>
+                        </FontIcon>
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 
-            <!-- Active Page Content Area -->
-            <Grid Padding="28,16,28,0" RowDefinitions="Auto,Auto,*" RowSpacing="12">
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <StackPanel Grid.Column="0" Spacing="2">
-                        <TextBlock x:Name="TxtPageTitle" Text="Dashboard" Style="{StaticResource TitleTextBlockStyle}" />
-                        <TextBlock x:Name="TxtSubtitle" Text="Technische Universität Berlin" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                        <Border Style="{StaticResource CardBorderStyle}" CornerRadius="{StaticResource ControlCornerRadius}" Padding="10,6" VerticalAlignment="Center">
-                            <TextBlock x:Name="TxtSemesterPill" Text="Semester" Style="{StaticResource CaptionTextBlockStyle}" />
-                        </Border>
-                        <Button x:Name="BtnSyncNow" ToolTipService.ToolTip="Jetzt synchronisieren" Click="BtnSyncNow_Click">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE895;" FontSize="14" />
-                                <TextBlock Text="Sync" />
-                            </StackPanel>
-                        </Button>
-                        <ProgressRing x:Name="PrgSyncBusy" Width="20" Height="20" IsActive="False" Visibility="Collapsed" />
-                        <ToggleSwitch
-                            x:Name="TglAutoSync"
-                            MinWidth="0"
-                            OnContent="Auto-Sync"
-                            OffContent="Sync Aus"
-                            IsOn="True"
-                            Toggled="TglAutoSync_Toggled" />
-                    </StackPanel>
-                </Grid>
-
+            <!-- Active Page Content Surface -->
+            <Grid Background="{ThemeResource LayerFillColorDefaultBrush}" RowDefinitions="Auto,*">
                 <InfoBar
                     x:Name="InfSyncStatus"
-                    Grid.Row="1"
+                    Grid.Row="0"
+                    Margin="36,12,36,0"
                     IsOpen="False"
                     IsClosable="True"
                     Severity="Informational"
@@ -232,7 +161,7 @@
 
                 <ContentControl
                     x:Name="SectionHost"
-                    Grid.Row="2"
+                    Grid.Row="1"
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch">
                     <ContentControl.ContentTransitions>
@@ -247,7 +176,7 @@
         <!-- Onboarding / Login View -->
         <views:LoginView x:Name="LoginScreen" Grid.Row="1" Visibility="Visible" />
 
-        <!-- WebView2 Overlay (2FA Login & Optional Portal Browser) -->
+        <!-- WebView2 Overlay (2FA Login & Default External Link Browser) -->
         <views:WebViewOverlay x:Name="WebOverlay" Grid.Row="1" Visibility="Collapsed" />
     </Grid>
 </Window>

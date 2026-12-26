@@ -1,6 +1,11 @@
+using System;
+using System.Collections.Generic;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using StudyCompanion.Models;
 
 namespace StudyCompanion.Helpers
 {
@@ -24,73 +29,175 @@ namespace StudyCompanion.Helpers
             };
         }
 
-        public static StackPanel CreateCardPanel()
+        public static Border CreateListCard(IReadOnlyList<UIElement> rows)
         {
-            return new StackPanel
+            StackPanel stack = new() { Spacing = 0 };
+            for (int i = 0; i < rows.Count; i++)
             {
-                Style = GetStyle("CardPanelStyle")
-            };
-        }
+                if (i > 0)
+                {
+                    stack.Children.Add(new Border
+                    {
+                        Style = GetStyle("ListRowDividerStyle")
+                    });
+                }
 
-        public static StackPanel CreateInnerCard()
-        {
-            return new StackPanel
-            {
-                Style = GetStyle("SubtleCardPanelStyle")
-            };
-        }
-
-        public static Button CreateListCardButton(UIElement content, string styleKey = "ListCardButtonStyle")
-        {
-            return new Button
-            {
-                Style = GetStyle(styleKey),
-                Content = content
-            };
-        }
-
-        public static Border CreateSettingsCard(string iconGlyph, string header, string description, FrameworkElement rightContent)
-        {
-            Grid layout = new() { ColumnSpacing = 16 };
-            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            FontIcon icon = CreateFontIcon(iconGlyph, 18);
-            icon.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(icon, 0);
-            layout.Children.Add(icon);
-
-            StackPanel text = new() { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-            text.Children.Add(new TextBlock
-            {
-                Text = header,
-                FontWeight = FontWeights.SemiBold,
-                TextWrapping = TextWrapping.Wrap
-            });
-            if (!string.IsNullOrWhiteSpace(description))
-            {
-                text.Children.Add(CreateCaptionText(description));
+                stack.Children.Add(rows[i]);
             }
-            Grid.SetColumn(text, 1);
-            layout.Children.Add(text);
-
-            rightContent.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(rightContent, 2);
-            layout.Children.Add(rightContent);
 
             return new Border
             {
-                Style = GetStyle("SettingsRowCardStyle"),
-                Child = layout
+                Style = GetStyle("ListCardBorderStyle"),
+                Child = stack
             };
         }
 
-        public static UIElement CreateCardWrapper(UIElement child)
+        public static Grid CreatePageHeader(string title, string subtitle, params UIElement[] rightControls)
         {
-            StackPanel panel = CreateCardPanel();
-            panel.Children.Add(child);
-            return panel;
+            Grid header = new() { ColumnSpacing = 16 };
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel titles = new() { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            titles.Children.Add(new TextBlock
+            {
+                Text = title,
+                Style = GetStyle("TitleTextBlockStyle"),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            if (!string.IsNullOrWhiteSpace(subtitle))
+            {
+                titles.Children.Add(new TextBlock
+                {
+                    Text = subtitle,
+                    Style = GetStyle("SecondaryCaptionTextBlockStyle"),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+            }
+
+            Grid.SetColumn(titles, 0);
+            header.Children.Add(titles);
+
+            if (rightControls.Length > 0)
+            {
+                StackPanel actions = new()
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                foreach (UIElement control in rightControls)
+                {
+                    actions.Children.Add(control);
+                }
+
+                Grid.SetColumn(actions, 1);
+                header.Children.Add(actions);
+            }
+
+            return header;
+        }
+
+        public static Button CreateGroupHeaderButton(string text, Action onClick)
+        {
+            Button btn = new()
+            {
+                Style = GetStyle("GroupHeaderButtonStyle"),
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 6,
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = text,
+                            Style = GetStyle("BodyStrongTextBlockStyle"),
+                            VerticalAlignment = VerticalAlignment.Center
+                        },
+                        CreateFontIcon("\uE76C", 12)
+                    }
+                }
+            };
+            AutomationProperties.SetName(btn, text);
+            btn.Click += (_, _) => onClick();
+            return btn;
+        }
+
+        public static SplitButton CreateExternalLinkSplitButton(
+            string label,
+            string url,
+            string title,
+            Action<string, string, ExternalLinkMode?> onOpen)
+        {
+            MenuFlyout flyout = CreateLinkContextMenu(url, title, onOpen);
+            SplitButton split = new()
+            {
+                Content = label,
+                Flyout = flyout,
+                MinHeight = 32,
+                CornerRadius = new CornerRadius(4)
+            };
+            AutomationProperties.SetName(split, label);
+            split.Click += (_, _) => onOpen(url, title, null);
+            return split;
+        }
+
+        public static MenuFlyout CreateLinkContextMenu(
+            string url,
+            string title,
+            Action<string, string, ExternalLinkMode?> onOpen,
+            params MenuFlyoutItemBase[] extraItems)
+        {
+            MenuFlyout flyout = new()
+            {
+                Placement = FlyoutPlacementMode.BottomEdgeAlignedRight
+            };
+
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                MenuFlyoutItem openWebView = new()
+                {
+                    Text = "Im internen Browser öffnen",
+                    Icon = CreateFontIcon("\uF6FA", 14)
+                };
+                openWebView.Click += (_, _) => onOpen(url, title, ExternalLinkMode.WebView);
+                flyout.Items.Add(openWebView);
+
+                MenuFlyoutItem openExternal = new()
+                {
+                    Text = "Im Standardbrowser öffnen",
+                    Icon = CreateFontIcon("\uE8A7", 14)
+                };
+                openExternal.Click += (_, _) => onOpen(url, title, ExternalLinkMode.SystemBrowser);
+                flyout.Items.Add(openExternal);
+
+                if (extraItems.Length > 0)
+                {
+                    flyout.Items.Add(new MenuFlyoutSeparator());
+                }
+            }
+
+            foreach (MenuFlyoutItemBase item in extraItems)
+            {
+                flyout.Items.Add(item);
+            }
+
+            return flyout;
+        }
+
+        public static Button CreateMoreActionsButton(MenuFlyout flyout, string accessibleName = "Weitere Aktionen")
+        {
+            Button btn = new()
+            {
+                Style = GetStyle("CompactIconButtonStyle"),
+                Content = CreateFontIcon("\uE712", 14),
+                Flyout = flyout,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            ToolTipService.SetToolTip(btn, accessibleName);
+            AutomationProperties.SetName(btn, accessibleName);
+            return btn;
         }
 
         public static TextBlock CreateBoldText(string text, double fontSize = 14)
@@ -98,9 +205,10 @@ namespace StudyCompanion.Helpers
             return new TextBlock
             {
                 Text = text,
-                FontSize = fontSize,
+                FontSize = Math.Max(12, fontSize),
                 FontWeight = FontWeights.SemiBold,
-                TextWrapping = TextWrapping.Wrap
+                TextWrapping = TextWrapping.NoWrap,
+                TextTrimming = TextTrimming.CharacterEllipsis
             };
         }
 
@@ -121,7 +229,7 @@ namespace StudyCompanion.Helpers
                 Text = text,
                 Style = GetStyle("SecondaryCaptionTextBlockStyle"),
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 4, 0, 4)
+                Margin = new Thickness(14, 14, 14, 14)
             };
         }
 
