@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using StudyCompanion.Helpers;
 using StudyCompanion.Models;
 using StudyCompanion.Services;
@@ -28,7 +30,7 @@ namespace StudyCompanion.Views
 
         public void Render(TuDashboardData data, string searchQuery)
         {
-            TxtHeader.Text = $"Stundenplan ({data.CurrentSemester.DisplayName})";
+            TxtHeader.Text = data.CurrentSemester.DisplayName;
             _entries = data.Timetable
                 .Where(t => string.IsNullOrWhiteSpace(searchQuery) ||
                             HtmlParsingHelper.ContainsAny($"{t.Title} {t.Room} {t.EventType} {t.Lecturer}", searchQuery))
@@ -54,23 +56,30 @@ namespace StudyCompanion.Views
                 WeekGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 140 });
             }
 
-            WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(32) });
+            WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(36) });
             WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength((EndHour - StartHour) * PixelsPerHour) });
 
-            // Day headers
+            Brush cardBg = UiFactory.GetThemeBrush("CardBackgroundFillColorDefaultBrush");
+            Brush cardBorder = UiFactory.GetThemeBrush("CardStrokeColorDefaultBrush");
+            Brush subtleBg = UiFactory.GetThemeBrush("CardBackgroundFillColorSecondaryBrush");
+            Brush divider = UiFactory.GetThemeBrush("DividerStrokeColorDefaultBrush");
+            Brush accent = UiFactory.GetThemeBrush("AccentFillColorDefaultBrush");
+
             for (int d = 0; d < dayNames.Length; d++)
             {
                 Border hdr = new()
                 {
-                    Background = UiFactory.CreateBrush("#22252E"),
-                    BorderBrush = UiFactory.CreateBrush("#303440"),
+                    Background = cardBg,
+                    BorderBrush = cardBorder,
                     BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4),
+                    Margin = new Thickness(1, 0, 1, 2),
                     Child = new TextBlock
                     {
                         Text = dayNames[d],
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
-                        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                        FontWeight = FontWeights.SemiBold,
                         FontSize = 12
                     }
                 };
@@ -79,11 +88,15 @@ namespace StudyCompanion.Views
                 WeekGrid.Children.Add(hdr);
             }
 
-            // Hour labels
             Canvas timeAxis = new();
             for (int h = StartHour; h < EndHour; h++)
             {
-                TextBlock lbl = new() { Text = $"{h:D2}:00", FontSize = 11, Opacity = 0.65 };
+                TextBlock lbl = new()
+                {
+                    Text = $"{h:D2}:00",
+                    FontSize = 11,
+                    Foreground = UiFactory.GetThemeBrush("TextFillColorSecondaryBrush")
+                };
                 Canvas.SetTop(lbl, (h - StartHour) * PixelsPerHour);
                 Canvas.SetLeft(lbl, 6);
                 timeAxis.Children.Add(lbl);
@@ -92,12 +105,11 @@ namespace StudyCompanion.Views
             Grid.SetColumn(timeAxis, 0);
             WeekGrid.Children.Add(timeAxis);
 
-            // Day columns with clickable appointment blocks
             for (int d = 0; d < days.Length; d++)
             {
                 Canvas colCanvas = new()
                 {
-                    Background = UiFactory.CreateBrush("#1D2028"),
+                    Background = subtleBg,
                     Margin = new Thickness(1, 0, 1, 0)
                 };
 
@@ -107,7 +119,7 @@ namespace StudyCompanion.Views
                     {
                         Height = 1,
                         Width = 220,
-                        Background = UiFactory.CreateBrush("#2B303C")
+                        Background = divider
                     };
                     Canvas.SetTop(line, (h - StartHour) * PixelsPerHour);
                     colCanvas.Children.Add(line);
@@ -119,7 +131,7 @@ namespace StudyCompanion.Views
                     double startMin = entry.StartMinutes > 0 ? entry.StartMinutes : StartHour * 60;
                     double endMin = entry.EndMinutes > startMin ? entry.EndMinutes : startMin + 90;
                     double top = Math.Max(0, (startMin - (StartHour * 60)) / 60.0 * PixelsPerHour);
-                    double height = Math.Max(34, (endMin - startMin) / 60.0 * PixelsPerHour);
+                    double height = Math.Max(36, (endMin - startMin) / 60.0 * PixelsPerHour);
 
                     Button block = new()
                     {
@@ -128,17 +140,23 @@ namespace StudyCompanion.Views
                         Padding = new Thickness(6, 4, 6, 4),
                         HorizontalContentAlignment = HorizontalAlignment.Left,
                         VerticalContentAlignment = VerticalAlignment.Top,
-                        Background = UiFactory.CreateBrush(entry.Source == "ISIS" ? "#2E3A4E" : "#3E2026"),
-                        BorderBrush = UiFactory.CreateBrush(entry.Source == "ISIS" ? "#4F78B8" : "#C50E1F"),
-                        BorderThickness = new Thickness(2, 1, 1, 1),
+                        Background = cardBg,
+                        BorderBrush = entry.Source == "ISIS" ? accent : UiFactory.GetThemeBrush("TuBrandBrush", "#C50E1F"),
+                        BorderThickness = new Thickness(3, 1, 1, 1),
                         CornerRadius = new CornerRadius(5),
                         Content = new StackPanel
                         {
                             Spacing = 1,
                             Children =
                             {
-                                new TextBlock { Text = entry.Title, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
-                                new TextBlock { Text = $"{entry.StartTimeText}–{entry.EndTimeText} {entry.Room}", FontSize = 10, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis }
+                                new TextBlock { Text = entry.Title, FontSize = 11, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
+                                new TextBlock
+                                {
+                                    Text = $"{entry.StartTimeText}–{entry.EndTimeText} {entry.Room}",
+                                    FontSize = 10,
+                                    Foreground = UiFactory.GetThemeBrush("TextFillColorSecondaryBrush"),
+                                    TextTrimming = TextTrimming.CharacterEllipsis
+                                }
                             }
                         }
                     };
@@ -169,9 +187,9 @@ namespace StudyCompanion.Views
                 {
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Background = UiFactory.CreateBrush("#22252E"),
-                    BorderBrush = UiFactory.CreateBrush("#303440"),
-                    Padding = new Thickness(12, 10, 12, 10),
+                    Background = UiFactory.GetThemeBrush("CardBackgroundFillColorDefaultBrush"),
+                    BorderBrush = UiFactory.GetThemeBrush("CardStrokeColorDefaultBrush"),
+                    Padding = new Thickness(14, 10, 14, 10),
                     Content = new StackPanel
                     {
                         Spacing = 2,
@@ -203,13 +221,17 @@ namespace StudyCompanion.Views
         {
             ScrlWeek.Visibility = _weekMode ? Visibility.Visible : Visibility.Collapsed;
             ScrlList.Visibility = _weekMode ? Visibility.Collapsed : Visibility.Visible;
-            BtnWeekMode.Background = UiFactory.CreateBrush(_weekMode ? "#C50E1F" : "#2A2E39");
-            BtnListMode.Background = UiFactory.CreateBrush(_weekMode ? "#2A2E39" : "#C50E1F");
         }
 
-        private void BtnWeekMode_Click(object sender, RoutedEventArgs e) { _weekMode = true; ApplyMode(); }
-        private void BtnListMode_Click(object sender, RoutedEventArgs e) { _weekMode = false; ApplyMode(); }
-        private void BtnOpenMoses_Click(object sender, RoutedEventArgs e) => OpenUrlRequested?.Invoke(ShibbolethAuthService.MosesEntryUrl, "MOSES – TU Berlin");
+        private void ModeSelectorBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+        {
+            _weekMode = sender.SelectedItem == SelWeek;
+            ApplyMode();
+        }
+
+        private void BtnOpenMoses_Click(object sender, RoutedEventArgs e) =>
+            OpenUrlRequested?.Invoke(ShibbolethAuthService.MosesEntryUrl, "MOSES – TU Berlin");
+
         private void BtnDetailOpen_Click(object sender, RoutedEventArgs e)
         {
             if (_selectedEntry is not null && !string.IsNullOrWhiteSpace(_selectedEntry.CourseUrl))
@@ -219,4 +241,3 @@ namespace StudyCompanion.Views
         }
     }
 }
-

@@ -4,38 +4,35 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <Grid Background="#181A20">
+    <Grid Background="Transparent">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <Border
-                MaxWidth="500"
+                Style="{StaticResource CardBorderStyle}"
+                MaxWidth="480"
                 Margin="24,36"
-                Padding="28,24"
+                Padding="28,26"
                 HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Background="#22252E"
-                BorderBrush="#303440"
-                BorderThickness="1"
-                CornerRadius="12">
+                VerticalAlignment="Center">
                 <StackPanel Spacing="14">
 
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                         <Grid Grid.Column="0" Width="48" Height="48" VerticalAlignment="Center">
-                            <Border x:Name="PnlLogoFallback" Background="#C50E1F" CornerRadius="8">
-                                <TextBlock Text="TU" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border x:Name="PnlLogoFallback" Background="{StaticResource TuBrandBrush}" CornerRadius="8">
+                                <TextBlock Text="TU" Foreground="{StaticResource TuBrandTextBrush}" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <Image x:Name="ImgLogo" Stretch="Uniform" Visibility="Collapsed" />
                         </Grid>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                             <TextBlock Text="TU Companion" Style="{StaticResource TitleTextBlockStyle}" />
-                            <TextBlock Text="Technische Universität Berlin • Shibboleth-Anmeldung" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                            <TextBlock Text="Technische Universität Berlin • Shibboleth-Anmeldung" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
                         </StackPanel>
                     </Grid>
 
                     <TextBlock
                         Text="Melde dich mit deinem TU-Account (tubIT / Shibboleth) an. Studiengang und aktuelles Semester werden automatisch ermittelt. Deine Zugangsdaten bleiben ausschließlich lokal verschlüsselt (Windows DPAPI)."
                         TextWrapping="Wrap"
-                        Style="{StaticResource BodyTextBlockStyle}"
-                        Opacity="0.85" />
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource BodyTextBlockStyle}" />
 
                     <InfoBar
                         x:Name="InfStatus"
@@ -66,34 +63,33 @@
                         <Button
                             x:Name="BtnLoginDirect"
                             HorizontalAlignment="Stretch"
-                            Background="#C50E1F"
-                            BorderBrush="#E02436"
+                            Style="{StaticResource AccentButtonStyle}"
                             Padding="14,10"
-                            Content="Mit TU-Account anmelden (Shibboleth)"
-                            Click="BtnLoginDirect_Click" />
+                            Click="BtnLoginDirect_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE72E;" FontSize="15" />
+                                <TextBlock Text="Mit TU-Account anmelden (Shibboleth)" />
+                            </StackPanel>
+                        </Button>
 
                         <Button
                             x:Name="BtnLoginWebView"
                             HorizontalAlignment="Stretch"
                             Padding="14,9"
-                            Content="Im Shibboleth-Browser anmelden (2FA / SSO)"
-                            Click="BtnLoginWebView_Click" />
+                            Click="BtnLoginWebView_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE774;" FontSize="15" />
+                                <TextBlock Text="Im Shibboleth-Browser anmelden (2FA / SSO)" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,2,0,0">
                         <ProgressRing x:Name="PrgBusy" Width="22" Height="22" IsActive="False" Visibility="Collapsed" />
-                        <TextBlock x:Name="TxtBusyMessage" Text="" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.8" VerticalAlignment="Center" />
+                        <TextBlock x:Name="TxtBusyMessage" Text="" Style="{StaticResource SecondaryCaptionTextBlockStyle}" VerticalAlignment="Center" />
                     </StackPanel>
-
-                    <TextBlock
-                        Text="Tipp: Das TU-Icon wird automatisch geladen, sobald du Assets\TuLogo.png ablegst."
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Opacity="0.6"
-                        TextWrapping="Wrap"
-                        HorizontalAlignment="Center" />
                 </StackPanel>
             </Border>
         </ScrollViewer>
     </Grid>
 </UserControl>
-

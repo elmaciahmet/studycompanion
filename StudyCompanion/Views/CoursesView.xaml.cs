@@ -48,8 +48,10 @@ namespace StudyCompanion.Views
                 {
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Background = UiFactory.CreateBrush("#22252E"),
-                    BorderBrush = UiFactory.CreateBrush(course.IsCurrentSemester ? "#C50E1F" : "#303440"),
+                    Background = UiFactory.GetThemeBrush("CardBackgroundFillColorDefaultBrush"),
+                    BorderBrush = course.IsCurrentSemester
+                        ? UiFactory.GetThemeBrush("AccentFillColorDefaultBrush")
+                        : UiFactory.GetThemeBrush("CardStrokeColorDefaultBrush"),
                     BorderThickness = new Thickness(course.IsCurrentSemester ? 2 : 1, 1, 1, 1),
                     Padding = new Thickness(12, 10, 12, 10),
                     Content = content
@@ -73,8 +75,7 @@ namespace StudyCompanion.Views
                 PnlCourseDetail.Children.Add(new ProgressBar
                 {
                     Value = course.ProgressPercent,
-                    Maximum = 100,
-                    Foreground = UiFactory.CreateBrush("#C50E1F")
+                    Maximum = 100
                 });
                 PnlCourseDetail.Children.Add(UiFactory.CreateCaptionText($"Kursfortschritt: {course.ProgressPercent}%"));
             }
@@ -108,7 +109,16 @@ namespace StudyCompanion.Views
                     {
                         HorizontalAlignment = HorizontalAlignment.Stretch,
                         HorizontalContentAlignment = HorizontalAlignment.Left,
-                        Content = $"📄 {doc.Title} ({doc.FileSizeText})"
+                        Content = new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal,
+                            Spacing = 8,
+                            Children =
+                            {
+                                UiFactory.CreateFontIcon("\uE8A5", 14),
+                                new TextBlock { Text = $"{doc.Title} ({doc.FileSizeText})", TextTrimming = TextTrimming.CharacterEllipsis }
+                            }
+                        }
                     };
                     btnDoc.Click += (_, _) => OpenDocumentRequested?.Invoke(doc);
                     PnlCourseDetail.Children.Add(btnDoc);

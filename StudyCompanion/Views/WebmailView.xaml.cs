@@ -43,23 +43,34 @@ namespace StudyCompanion.Views
 
             foreach (MailSummary mail in mails)
             {
+                Grid row = new() { ColumnSpacing = 8 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                if (mail.IsUnread)
+                {
+                    InfoBadge dot = new() { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
+                    Grid.SetColumn(dot, 0);
+                    row.Children.Add(dot);
+                }
+
+                StackPanel text = new() { Spacing = 2 };
+                text.Children.Add(UiFactory.CreateBoldText(mail.Subject, 13));
+                text.Children.Add(UiFactory.CreateCaptionText($"{mail.From} • {mail.DateText}"));
+                Grid.SetColumn(text, 1);
+                row.Children.Add(text);
+
                 Button btn = new()
                 {
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Background = UiFactory.CreateBrush("#22252E"),
-                    BorderBrush = UiFactory.CreateBrush(mail.IsUnread ? "#C50E1F" : "#303440"),
+                    Background = UiFactory.GetThemeBrush("CardBackgroundFillColorDefaultBrush"),
+                    BorderBrush = mail.IsUnread
+                        ? UiFactory.GetThemeBrush("AccentFillColorDefaultBrush")
+                        : UiFactory.GetThemeBrush("CardStrokeColorDefaultBrush"),
                     BorderThickness = new Thickness(mail.IsUnread ? 2 : 1, 1, 1, 1),
-                    Padding = new Thickness(10, 8, 10, 8),
-                    Content = new StackPanel
-                    {
-                        Spacing = 2,
-                        Children =
-                        {
-                            UiFactory.CreateBoldText($"{(mail.IsUnread ? "● " : "")}{mail.Subject}", 13),
-                            UiFactory.CreateCaptionText($"{mail.From} • {mail.DateText}")
-                        }
-                    }
+                    Padding = new Thickness(12, 8, 12, 8),
+                    Content = row
                 };
                 btn.Click += async (_, _) => await OpenMailAsync(mail);
                 PnlMailList.Children.Add(btn);

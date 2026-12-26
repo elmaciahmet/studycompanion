@@ -79,11 +79,11 @@ namespace StudyCompanion.Views
             {
                 Grid row = new()
                 {
-                    Background = UiFactory.CreateBrush("#22252E"),
-                    BorderBrush = UiFactory.CreateBrush("#303440"),
+                    Background = UiFactory.GetThemeBrush("CardBackgroundFillColorDefaultBrush"),
+                    BorderBrush = UiFactory.GetThemeBrush("CardStrokeColorDefaultBrush"),
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(12, 8, 12, 8),
+                    Padding = new Thickness(14, 10, 14, 10),
                     ColumnSpacing = 10
                 };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -98,11 +98,11 @@ namespace StudyCompanion.Views
                 Grid.SetColumn(info, 0);
                 row.Children.Add(info);
 
-                Border lpBadge = UiFactory.CreateBadge($"{mod.Credits} LP", "#2E3A4E");
+                Border lpBadge = UiFactory.CreateBadge($"{mod.Credits} LP");
                 Grid.SetColumn(lpBadge, 1);
                 row.Children.Add(lpBadge);
 
-                ComboBox statusBox = new() { SelectedIndex = (int)mod.Status, Width = 115 };
+                ComboBox statusBox = new() { SelectedIndex = (int)mod.Status, Width = 120 };
                 statusBox.Items.Add("Bestanden");
                 statusBox.Items.Add("Laufend");
                 statusBox.Items.Add("Geplant");
@@ -118,7 +118,12 @@ namespace StudyCompanion.Views
                 Grid.SetColumn(statusBox, 2);
                 row.Children.Add(statusBox);
 
-                Button btnDelete = new() { Content = "✕" };
+                Button btnDelete = new()
+                {
+                    Style = Application.Current.Resources["SubtleButtonStyle"] as Style,
+                    Content = UiFactory.CreateFontIcon("\uE74D", 14)
+                };
+                ToolTipService.SetToolTip(btnDelete, "Modul entfernen");
                 btnDelete.Click += async (_, _) =>
                 {
                     if (_coordinator is null) return;

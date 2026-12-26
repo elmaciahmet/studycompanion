@@ -62,7 +62,7 @@ namespace StudyCompanion.Views
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
 
-                ProgressBar bar = new() { Value = item.ProgressPercent, Maximum = 100, Foreground = UiFactory.CreateBrush("#C50E1F"), VerticalAlignment = VerticalAlignment.Center };
+                ProgressBar bar = new() { Value = item.ProgressPercent, Maximum = 100, VerticalAlignment = VerticalAlignment.Center };
                 Slider slider = new() { Minimum = 0, Maximum = 100, Value = item.ProgressPercent, VerticalAlignment = VerticalAlignment.Center };
                 slider.ValueChanged += (_, args) =>
                 {

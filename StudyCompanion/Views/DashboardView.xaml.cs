@@ -155,21 +155,34 @@ namespace StudyCompanion.Views
             {
                 foreach (var m in mails)
                 {
+                    Grid row = new() { ColumnSpacing = 8 };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                    if (m.IsUnread)
+                    {
+                        InfoBadge dot = new()
+                        {
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Width = 8,
+                            Height = 8
+                        };
+                        Grid.SetColumn(dot, 0);
+                        row.Children.Add(dot);
+                    }
+
+                    StackPanel text = new();
+                    text.Children.Add(UiFactory.CreateBoldText(m.Subject, 12));
+                    text.Children.Add(UiFactory.CreateCaptionText($"{m.From} • {m.DateText}"));
+                    Grid.SetColumn(text, 1);
+                    row.Children.Add(text);
+
                     Button btn = new()
                     {
                         HorizontalAlignment = HorizontalAlignment.Stretch,
                         HorizontalContentAlignment = HorizontalAlignment.Left,
-                        Padding = new Thickness(10, 6, 10, 6),
-                        Background = UiFactory.CreateBrush("#2A2E39"),
-                        BorderBrush = UiFactory.CreateBrush(m.IsUnread ? "#C50E1F" : "#303440"),
-                        Content = new StackPanel
-                        {
-                            Children =
-                            {
-                                UiFactory.CreateBoldText($"{(m.IsUnread ? "● " : "")}{m.Subject}", 12),
-                                UiFactory.CreateCaptionText($"{m.From} • {m.DateText}")
-                            }
-                        }
+                        Padding = new Thickness(10, 8, 10, 8),
+                        Content = row
                     };
                     btn.Click += (_, _) => OpenMailRequested?.Invoke(m);
                     PnlWebmail.Children.Add(btn);

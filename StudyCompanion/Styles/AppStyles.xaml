@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- TU Berlin brand accent (used sparingly for logo badge & subtle brand indicators) -->
+    <SolidColorBrush x:Key="TuBrandBrush" Color="#C50E1F" />
+    <SolidColorBrush x:Key="TuBrandTextBrush" Color="#FFFFFF" />
+
+    <!-- Spacing tokens matching WinUI Gallery -->
+    <x:Double x:Key="SettingsCardSpacing">4</x:Double>
+
+    <!-- Primary content card (StackPanel) -->
+    <Style x:Key="CardPanelStyle" TargetType="StackPanel">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+        <Setter Property="Padding" Value="16,14" />
+        <Setter Property="Spacing" Value="8" />
+    </Style>
+
+    <!-- Primary content card (Border) -->
+    <Style x:Key="CardBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+    </Style>
+
+    <!-- Subtle inner card (StackPanel) -->
+    <Style x:Key="SubtleCardPanelStyle" TargetType="StackPanel">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+        <Setter Property="Padding" Value="12,10" />
+        <Setter Property="Spacing" Value="4" />
+    </Style>
+
+    <!-- WinUI Gallery style settings row card -->
+    <Style x:Key="SettingsRowCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+        <Setter Property="Padding" Value="16,14" />
+        <Setter Property="MinHeight" Value="64" />
+    </Style>
+
+    <!-- Section header matching WinUI Gallery SettingsPage -->
+    <Style
+        x:Key="SectionHeaderTextBlockStyle"
+        BasedOn="{StaticResource BodyStrongTextBlockStyle}"
+        TargetType="TextBlock">
+        <Setter Property="Margin" Value="1,16,0,6" />
+    </Style>
+
+    <!-- Secondary caption text -->
+    <Style
+        x:Key="SecondaryCaptionTextBlockStyle"
+        BasedOn="{StaticResource CaptionTextBlockStyle}"
+        TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+</ResourceDictionary>
+

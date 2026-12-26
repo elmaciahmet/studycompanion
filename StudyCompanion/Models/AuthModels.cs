@@ -17,6 +17,8 @@ namespace StudyCompanion.Models
         public bool RememberCredentials { get; set; } = true;
         public bool AutoSyncEnabled { get; set; } = true;
         public AuthMode PreferredAuthMode { get; set; } = AuthMode.DirectShibboleth;
+        public string PreferredTheme { get; set; } = "Default";
+        public string PreferredNavigationMode { get; set; } = "Left";
 
         public string GetEffectiveDisplayName()
         {

@@ -5,12 +5,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <TextBlock x:Name="TxtHeader" Grid.Column="0" Text="Wochenstundenplan" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                <Button x:Name="BtnWeekMode" Content="Wochenansicht" Background="#C50E1F" Click="BtnWeekMode_Click" />
-                <Button x:Name="BtnListMode" Content="Liste" Click="BtnListMode_Click" />
-            </StackPanel>
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+            <SelectorBar x:Name="ModeSelectorBar" Grid.Column="0" SelectionChanged="ModeSelectorBar_SelectionChanged">
+                <SelectorBarItem x:Name="SelWeek" Icon="Calendar" Text="Wochenansicht" IsSelected="True" />
+                <SelectorBarItem x:Name="SelList" Icon="List" Text="Listenansicht" />
+            </SelectorBar>
+            <TextBlock x:Name="TxtHeader" Grid.Column="1" Text="" Style="{StaticResource SecondaryCaptionTextBlockStyle}" VerticalAlignment="Center" />
             <Button Grid.Column="2" Content="MOSES im Browser" Click="BtnOpenMoses_Click" />
         </Grid>
 
@@ -19,18 +19,17 @@
         </ScrollViewer>
 
         <ScrollViewer x:Name="ScrlList" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="PnlList" Spacing="8" Padding="0,0,4,12" />
+            <StackPanel x:Name="PnlList" Spacing="8" Padding="0,0,4,16" />
         </ScrollViewer>
 
-        <Border x:Name="BdrDetail" Grid.Row="2" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,10" Visibility="Collapsed">
+        <Border x:Name="BdrDetail" Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="16,12" Margin="0,0,0,12" Visibility="Collapsed">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <StackPanel Grid.Column="0" Spacing="2">
                     <TextBlock x:Name="TxtDetailTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="TxtDetailMeta" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.8" TextWrapping="Wrap" />
+                    <TextBlock x:Name="TxtDetailMeta" Style="{StaticResource SecondaryCaptionTextBlockStyle}" TextWrapping="Wrap" />
                 </StackPanel>
                 <Button x:Name="BtnDetailOpen" Grid.Column="1" Content="Kurs öffnen" VerticalAlignment="Center" Click="BtnDetailOpen_Click" Visibility="Collapsed" />
             </Grid>
         </Border>
     </Grid>
 </UserControl>
-

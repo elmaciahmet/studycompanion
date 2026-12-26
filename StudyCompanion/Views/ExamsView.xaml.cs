@@ -76,7 +76,7 @@ namespace StudyCompanion.Views
             Grid.SetColumn(titleStack, 0);
             top.Children.Add(titleStack);
 
-            Border badge = UiFactory.CreateBadge("Angemeldet", "#1D5E3A");
+            Border badge = UiFactory.CreateBadge("Angemeldet", "SystemFillColorSuccessBackgroundBrush", "SystemFillColorSuccessBrush");
             Grid.SetColumn(badge, 1);
             top.Children.Add(badge);
             card.Children.Add(top);
@@ -108,7 +108,7 @@ namespace StudyCompanion.Views
             Grid.SetColumn(titleStack, 0);
             top.Children.Add(titleStack);
 
-            Border badge = UiFactory.CreateBadge("Nicht angemeldet", "#8A4A12");
+            Border badge = UiFactory.CreateBadge("Nicht angemeldet", "SystemFillColorCautionBackgroundBrush", "SystemFillColorCautionBrush");
             Grid.SetColumn(badge, 1);
             top.Children.Add(badge);
             card.Children.Add(top);
@@ -137,8 +137,13 @@ namespace StudyCompanion.Views
 
         private static void AddDateBox(Grid grid, int col, string label, string value)
         {
-            StackPanel box = UiFactory.CreateInnerCard("#2A2E39", "#353A47");
-            box.Children.Add(new TextBlock { Text = label, FontSize = 11, Opacity = 0.7 });
+            StackPanel box = UiFactory.CreateInnerCard();
+            box.Children.Add(new TextBlock
+            {
+                Text = label,
+                FontSize = 11,
+                Foreground = UiFactory.GetThemeBrush("TextFillColorSecondaryBrush")
+            });
             box.Children.Add(new TextBlock { Text = value, FontSize = 12, TextWrapping = TextWrapping.Wrap });
             Grid.SetColumn(box, col);
             grid.Children.Add(box);

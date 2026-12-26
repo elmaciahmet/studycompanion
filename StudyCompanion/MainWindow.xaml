@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:StudyCompanion.Views"
-    Title="TU Companion – Technische Universität Berlin">
+    Title="TU Companion">
 
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -12,179 +12,246 @@
 
     <Grid
         x:Name="RootGrid"
-        RequestedTheme="Dark"
-        Background="#181A20"
-        RowDefinitions="Auto,*"
-        KeyboardAcceleratorPlacementMode="Hidden">
+        KeyboardAcceleratorPlacementMode="Hidden"
+        Loaded="RootGrid_Loaded">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="AccelBack_Invoked" />
             <KeyboardAccelerator Key="Right" Modifiers="Menu" Invoked="AccelForward_Invoked" />
         </Grid.KeyboardAccelerators>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-        <!-- Full-Width Draggable Title Bar (interactive controls punched out via InputNonClientPointerSource) -->
-        <Grid
+        <!-- Official WinUI 3 TitleBar (matching microsoft/WinUI-Gallery) -->
+        <TitleBar
             x:Name="AppTitleBar"
             Grid.Row="0"
-            Height="44"
-            Padding="10,0,0,0"
-            Background="#14161B"
-            ColumnSpacing="10"
-            Loaded="AppTitleBar_Loaded"
-            SizeChanged="AppTitleBar_SizeChanged">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="2*" MaxWidth="440" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition x:Name="ColTitleRightInset" Width="138" />
-            </Grid.ColumnDefinitions>
+            Title="TU Companion"
+            Subtitle="TU Berlin"
+            IsBackButtonVisible="False"
+            IsPaneToggleButtonVisible="False"
+            BackRequested="AppTitleBar_BackRequested"
+            PaneToggleRequested="AppTitleBar_PaneToggleRequested">
+            <TitleBar.Resources>
+                <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Stretch</HorizontalAlignment>
+            </TitleBar.Resources>
+            <TitleBar.IconSource>
+                <ImageIconSource x:Name="TitleBarIcon" ImageSource="ms-appx:///Assets/TuLogo.png" />
+            </TitleBar.IconSource>
+            <TitleBar.Content>
+                <AutoSuggestBox
+                    x:Name="SearchBox"
+                    MaxWidth="480"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Center"
+                    KeyboardAcceleratorPlacementMode="Hidden"
+                    PlaceholderText="Suchen (ISIS, MOSES, PDFs, E-Mails...)"
+                    QueryIcon="Find"
+                    TextChanged="SearchBox_TextChanged"
+                    Visibility="Collapsed">
+                    <AutoSuggestBox.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="CtrlF_Invoked" />
+                    </AutoSuggestBox.KeyboardAccelerators>
+                </AutoSuggestBox>
+            </TitleBar.Content>
+            <TitleBar.RightHeader>
+                <Button
+                    x:Name="BtnForward"
+                    Padding="8,4"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    ToolTipService.ToolTip="Vorwärts (Alt+→)"
+                    Click="BtnForward_Click"
+                    Visibility="Collapsed">
+                    <FontIcon Glyph="&#xE72A;" FontSize="12" />
+                </Button>
+            </TitleBar.RightHeader>
+        </TitleBar>
 
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Button x:Name="BtnBack" Content="←" IsEnabled="False" ToolTipService.ToolTip="Zurück (Alt+←)" Click="BtnBack_Click" Visibility="Collapsed" />
-                <Button x:Name="BtnForward" Content="→" IsEnabled="False" ToolTipService.ToolTip="Vorwärts (Alt+→)" Click="BtnForward_Click" Visibility="Collapsed" />
-                <Grid Width="26" Height="22" VerticalAlignment="Center">
-                    <Border x:Name="PnlTitleLogoFallback" Background="#C50E1F" CornerRadius="4" Padding="5,2">
-                        <TextBlock Text="TU" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <Image x:Name="ImgTitleLogo" Stretch="Uniform" Visibility="Collapsed" />
+        <!-- Official WinUI 3 NavigationView -->
+        <NavigationView
+            x:Name="NavView"
+            Grid.Row="1"
+            IsBackButtonVisible="Collapsed"
+            IsPaneToggleButtonVisible="False"
+            IsSettingsVisible="True"
+            IsTabStop="False"
+            OpenPaneLength="272"
+            PaneDisplayMode="Auto"
+            Visibility="Collapsed"
+            DisplayModeChanged="NavView_DisplayModeChanged"
+            SelectionChanged="NavView_SelectionChanged"
+            ItemInvoked="NavView_ItemInvoked">
+
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="NavDashboard" Content="Dashboard" Tag="Dashboard">
+                    <NavigationViewItem.Icon>
+                        <SymbolIcon Symbol="Home" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItemHeader Content="Studium" />
+
+                <NavigationViewItem x:Name="NavTimetable" Content="Stundenplan &amp; MOSES" Tag="Stundenplan &amp; MOSES">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE787;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItem x:Name="NavCourses" Content="Kurse &amp; ISIS" Tag="Kurse &amp; ISIS">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7BE;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItem x:Name="NavAssignments" Content="Abgaben &amp; Aufgaben" Tag="Abgaben &amp; Aufgaben">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE762;" />
+                    </NavigationViewItem.Icon>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge x:Name="BdgAssignments" Value="0" Visibility="Collapsed" />
+                    </NavigationViewItem.InfoBadge>
+                </NavigationViewItem>
+
+                <NavigationViewItem x:Name="NavExams" Content="Prüfungen &amp; Klausuren" Tag="Prüfungen &amp; Klausuren">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE82D;" />
+                    </NavigationViewItem.Icon>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge x:Name="BdgExams" Value="0" Visibility="Collapsed" />
+                    </NavigationViewItem.InfoBadge>
+                </NavigationViewItem>
+
+                <NavigationViewItem x:Name="NavEcts" Content="ECTS &amp; Fortschritt" Tag="ECTS &amp; Fortschritt">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D9;" />
+                    </NavigationViewItem.Icon>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge x:Name="BdgEcts" Value="0" Visibility="Collapsed" />
+                    </NavigationViewItem.InfoBadge>
+                </NavigationViewItem>
+
+                <NavigationViewItemHeader Content="Dateien &amp; Postfach" />
+
+                <NavigationViewItem x:Name="NavDocuments" Content="PDFs &amp; Dokumente" Tag="PDFs &amp; Dokumente">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8A5;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItem x:Name="NavWebmail" Content="TU-Webmail" Tag="TU-Webmail">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE715;" />
+                    </NavigationViewItem.Icon>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge x:Name="BdgWebmail" Value="0" Visibility="Collapsed" />
+                    </NavigationViewItem.InfoBadge>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <NavigationView.PaneFooter>
+                <Grid Padding="12,8" ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <PersonPicture
+                        x:Name="ProfileAvatar"
+                        Grid.Column="0"
+                        Width="32"
+                        Height="32"
+                        Initials="TU" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock
+                            x:Name="TxtSidebarUserName"
+                            Text="TU-Nutzer"
+                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                            FontSize="12"
+                            TextTrimming="CharacterEllipsis" />
+                        <TextBlock
+                            x:Name="TxtSidebarStudyProgram"
+                            Text="TU Berlin"
+                            Style="{StaticResource SecondaryCaptionTextBlockStyle}"
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                 </Grid>
-                <TextBlock Text="TU Companion – Technische Universität Berlin" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
-            </StackPanel>
+            </NavigationView.PaneFooter>
 
-            <TextBox
-                x:Name="TxtSearch"
-                Grid.Column="2"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Center"
-                PlaceholderText="Suchen (ISIS, MOSES, PDFs, E-Mails...)"
-                TextChanged="TxtSearch_TextChanged"
-                Visibility="Collapsed" />
-        </Grid>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="Synchronisieren" Tag="ActionSync" SelectsOnInvoked="False">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE895;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavHelp" Content="Hilfe" Tag="Hilfe">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE897;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Abmelden" Tag="ActionLogout" SelectsOnInvoked="False">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xF3B1;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
 
-        <!-- Root Content Stack -->
-        <Grid Grid.Row="1">
+            <!-- Active Page Content Area -->
+            <Grid Padding="28,16,28,0" RowDefinitions="Auto,Auto,*" RowSpacing="12">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Grid.Column="0" Spacing="2">
+                        <TextBlock x:Name="TxtPageTitle" Text="Dashboard" Style="{StaticResource TitleTextBlockStyle}" />
+                        <TextBlock x:Name="TxtSubtitle" Text="Technische Universität Berlin" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                    </StackPanel>
 
-            <!-- Main Authenticated Shell -->
-            <Grid x:Name="PnlMainShell" Visibility="Collapsed">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="ColSidebar" Width="2*" MinWidth="220" MaxWidth="310" />
-                    <ColumnDefinition Width="7*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Left Navigation Sidebar -->
-                <Grid Grid.Column="0" RowDefinitions="Auto,*" Padding="12" RowSpacing="12" Background="#14161B">
-                    <Button x:Name="BtnToggleSidebar" Grid.Row="0" Content="☰" HorizontalAlignment="Left" Click="BtnToggleSidebar_Click" />
-
-                    <Grid x:Name="PnlSidebarContent" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
-                        <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                            <Grid Grid.Column="0" Width="40" Height="40" VerticalAlignment="Center">
-                                <Border x:Name="PnlSidebarLogoFallback" Background="#C50E1F" CornerRadius="6">
-                                    <TextBlock Text="TU" Style="{StaticResource BodyStrongTextBlockStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <Image x:Name="ImgSidebarLogo" Stretch="Uniform" Visibility="Collapsed" />
-                            </Grid>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="TU Berlin" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Text="Studiums-Companion" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border Style="{StaticResource CardBorderStyle}" CornerRadius="{StaticResource ControlCornerRadius}" Padding="10,6" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtSemesterPill" Text="Semester" Style="{StaticResource CaptionTextBlockStyle}" />
+                        </Border>
+                        <Button x:Name="BtnSyncNow" ToolTipService.ToolTip="Jetzt synchronisieren" Click="BtnSyncNow_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE895;" FontSize="14" />
+                                <TextBlock Text="Sync" />
                             </StackPanel>
-                        </Grid>
-
-                        <InfoBar
-                            x:Name="InfSyncStatus"
-                            Grid.Row="1"
-                            IsOpen="True"
-                            IsClosable="False"
-                            Severity="Informational"
-                            Title="Bereit"
-                            Message="Warte auf Synchronisation..." />
-
-                        <StackPanel Grid.Row="2" Spacing="4">
-                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Dashboard" Tag="Dashboard" Click="NavButton_Click" />
-                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Stundenplan &amp; MOSES" Tag="Stundenplan &amp; MOSES" Click="NavButton_Click" />
-                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Kurse &amp; ISIS (Moodle)" Tag="Kurse &amp; ISIS" Click="NavButton_Click" />
-
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Abgaben &amp; Aufgaben" Tag="Abgaben &amp; Aufgaben" Click="NavButton_Click" />
-                                <Border x:Name="BdgAssignments" Grid.Column="1" Background="#C50E1F" CornerRadius="8" Padding="8,2" VerticalAlignment="Center" Visibility="Collapsed">
-                                    <TextBlock x:Name="TxtBadgeAssignments" Text="0" Style="{StaticResource CaptionTextBlockStyle}" />
-                                </Border>
-                            </Grid>
-
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Prüfungen &amp; Klausuren" Tag="Prüfungen &amp; Klausuren" Click="NavButton_Click" />
-                                <Border x:Name="BdgExams" Grid.Column="1" Background="#C50E1F" CornerRadius="8" Padding="8,2" VerticalAlignment="Center" Visibility="Collapsed">
-                                    <TextBlock x:Name="TxtBadgeExams" Text="0" Style="{StaticResource CaptionTextBlockStyle}" />
-                                </Border>
-                            </Grid>
-
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="ECTS &amp; Fortschritt" Tag="ECTS &amp; Fortschritt" Click="NavButton_Click" />
-                                <Border x:Name="BdgEcts" Grid.Column="1" Background="#2E3A4E" CornerRadius="8" Padding="8,2" VerticalAlignment="Center" Visibility="Collapsed">
-                                    <TextBlock x:Name="TxtBadgeEcts" Text="0 LP" Style="{StaticResource CaptionTextBlockStyle}" />
-                                </Border>
-                            </Grid>
-
-                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="PDFs &amp; Dokumente" Tag="PDFs &amp; Dokumente" Click="NavButton_Click" />
-
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="TU-Webmail" Tag="TU-Webmail" Click="NavButton_Click" />
-                                <Border x:Name="BdgWebmail" Grid.Column="1" Background="#C50E1F" CornerRadius="8" Padding="8,2" VerticalAlignment="Center" Visibility="Collapsed">
-                                    <TextBlock x:Name="TxtBadgeWebmail" Text="0" Style="{StaticResource CaptionTextBlockStyle}" />
-                                </Border>
-                            </Grid>
-                        </StackPanel>
-
-                        <StackPanel Grid.Row="3" Spacing="6">
-                            <TextBlock x:Name="TxtSidebarUserProfile" Text="Nicht angemeldet" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.85" TextTrimming="CharacterEllipsis" />
-                            <Button x:Name="BtnSidebarSync" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Jetzt synchronisieren" Click="BtnSyncNow_Click" />
-                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Einstellungen" Tag="Einstellungen" Click="NavButton_Click" />
-                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="Hilfe" Tag="Hilfe" Click="NavButton_Click" />
-                            <Button
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left"
-                                Content="Abmelden"
-                                Background="#3A1C20"
-                                BorderBrush="#C50E1F"
-                                BorderThickness="1"
-                                Click="BtnLogout_Click" />
-                        </StackPanel>
-                    </Grid>
+                        </Button>
+                        <ProgressRing x:Name="PrgSyncBusy" Width="20" Height="20" IsActive="False" Visibility="Collapsed" />
+                        <ToggleSwitch
+                            x:Name="TglAutoSync"
+                            MinWidth="0"
+                            OnContent="Auto-Sync"
+                            OffContent="Sync Aus"
+                            IsOn="True"
+                            Toggled="TglAutoSync_Toggled" />
+                    </StackPanel>
                 </Grid>
 
-                <!-- Right Main Content Area -->
-                <Grid Grid.Column="1" RowDefinitions="Auto,*" Padding="20,14" RowSpacing="14">
+                <InfoBar
+                    x:Name="InfSyncStatus"
+                    Grid.Row="1"
+                    IsOpen="False"
+                    IsClosable="True"
+                    Severity="Informational"
+                    Title="Status"
+                    Message="" />
 
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <StackPanel Grid.Column="0" Spacing="2">
-                            <TextBlock x:Name="TxtGreeting" Text="Willkommen zurück!" Style="{StaticResource TitleTextBlockStyle}" />
-                            <TextBlock x:Name="TxtSubtitle" Text="Technische Universität Berlin" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                            <Border Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="6" Padding="10,6" VerticalAlignment="Center">
-                                <TextBlock x:Name="TxtSemesterPill" Text="Semester" Style="{StaticResource CaptionTextBlockStyle}" />
-                            </Border>
-                            <Button x:Name="BtnSyncNow" Content="Sync" Click="BtnSyncNow_Click" />
-                            <ProgressRing x:Name="PrgSyncBusy" Width="20" Height="20" IsActive="False" Visibility="Collapsed" />
-                            <ToggleSwitch
-                                x:Name="TglAutoSync"
-                                OnContent="Auto-Sync"
-                                OffContent="Sync Aus"
-                                IsOn="True"
-                                Toggled="TglAutoSync_Toggled" />
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- Modular View Host -->
-                    <ContentControl x:Name="SectionHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-                </Grid>
+                <ContentControl
+                    x:Name="SectionHost"
+                    Grid.Row="2"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Stretch">
+                    <ContentControl.ContentTransitions>
+                        <TransitionCollection>
+                            <ContentThemeTransition />
+                        </TransitionCollection>
+                    </ContentControl.ContentTransitions>
+                </ContentControl>
             </Grid>
+        </NavigationView>
 
-            <!-- Onboarding / Login View -->
-            <views:LoginView x:Name="LoginScreen" Visibility="Visible" />
+        <!-- Onboarding / Login View -->
+        <views:LoginView x:Name="LoginScreen" Grid.Row="1" Visibility="Visible" />
 
-            <!-- WebView2 Overlay (2FA Login & Optional Portal Browser) -->
-            <views:WebViewOverlay x:Name="WebOverlay" Visibility="Collapsed" />
-        </Grid>
+        <!-- WebView2 Overlay (2FA Login & Optional Portal Browser) -->
+        <views:WebViewOverlay x:Name="WebOverlay" Grid.Row="1" Visibility="Collapsed" />
     </Grid>
 </Window>

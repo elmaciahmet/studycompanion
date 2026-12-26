@@ -5,13 +5,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="14" Padding="0,0,4,16">
+        <StackPanel Spacing="14" Padding="0,0,4,24">
 
-            <!-- Header & Target LP selector -->
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <StackPanel Grid.Column="0" Spacing="2">
                     <TextBlock Text="ECTS-Rechner (Prototyp)" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="TxtProgramHint" Text="Automatisch vorbefüllt aus MOSES-Leistungen &amp; aktuellen ISIS-Kursen." Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.72" />
+                    <TextBlock x:Name="TxtProgramHint" Text="Automatisch vorbefüllt aus MOSES-Leistungen &amp; aktuellen ISIS-Kursen." Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
                 </StackPanel>
                 <ComboBox x:Name="CmbTargetCredits" Grid.Column="1" Header="Ziel-LP" SelectedIndex="1" SelectionChanged="CmbTargetCredits_SelectionChanged">
                     <ComboBoxItem Content="120 LP (Master)" Tag="120" />
@@ -21,38 +20,35 @@
                 </ComboBox>
             </Grid>
 
-            <!-- Summary KPIs -->
-            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
-                <StackPanel Grid.Column="0" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="12,10" Spacing="2">
-                    <TextBlock Text="Erreicht" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+                <StackPanel Grid.Column="0" Style="{StaticResource CardPanelStyle}" Spacing="2">
+                    <TextBlock Text="Erreicht" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
                     <TextBlock x:Name="TxtEarned" Text="0 LP" Style="{StaticResource SubtitleTextBlockStyle}" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="12,10" Spacing="2">
-                    <TextBlock Text="Laufend" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                <StackPanel Grid.Column="1" Style="{StaticResource CardPanelStyle}" Spacing="2">
+                    <TextBlock Text="Laufend" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
                     <TextBlock x:Name="TxtInProgress" Text="0 LP" Style="{StaticResource SubtitleTextBlockStyle}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="12,10" Spacing="2">
-                    <TextBlock Text="Verbleibend" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                <StackPanel Grid.Column="2" Style="{StaticResource CardPanelStyle}" Spacing="2">
+                    <TextBlock Text="Verbleibend" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
                     <TextBlock x:Name="TxtRemaining" Text="180 LP" Style="{StaticResource SubtitleTextBlockStyle}" />
                 </StackPanel>
-                <StackPanel Grid.Column="3" Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="12,10" Spacing="2">
-                    <TextBlock Text="Schnitt / Restsemester" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                <StackPanel Grid.Column="3" Style="{StaticResource CardPanelStyle}" Spacing="2">
+                    <TextBlock Text="Schnitt / Restsemester" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
                     <TextBlock x:Name="TxtGpaSemesters" Text="— / 6 Sem." Style="{StaticResource SubtitleTextBlockStyle}" />
                 </StackPanel>
             </Grid>
 
-            <!-- Progress bar -->
-            <StackPanel Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,10" Spacing="6">
+            <StackPanel Style="{StaticResource CardPanelStyle}" Spacing="6">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Text="Studienfortschritt" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="TxtProgressPct" Grid.Column="1" Text="0%" Style="{StaticResource CaptionTextBlockStyle}" />
+                    <TextBlock x:Name="TxtProgressPct" Grid.Column="1" Text="0%" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
                 </Grid>
-                <ProgressBar x:Name="PrgEarned" Value="0" Maximum="100" Foreground="#C50E1F" />
-                <TextBlock x:Name="TxtProjected" Text="Nach aktuellem Semester: 180 LP verbleibend" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                <ProgressBar x:Name="PrgEarned" Value="0" Maximum="100" />
+                <TextBlock x:Name="TxtProjected" Text="Nach aktuellem Semester: 180 LP verbleibend" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
             </StackPanel>
 
-            <!-- Quick-Add Module -->
-            <StackPanel Background="#22252E" BorderBrush="#303440" BorderThickness="1" CornerRadius="8" Padding="14,12" Spacing="8">
+            <StackPanel Style="{StaticResource CardPanelStyle}" Spacing="8">
                 <TextBlock Text="Modul hinzufügen" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <Grid ColumnDefinitions="3*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
                     <TextBox x:Name="TxtModTitle" Grid.Column="0" PlaceholderText="Modulname (z. B. Stochastik)" />
@@ -63,16 +59,14 @@
                         <ComboBoxItem Content="Geplant" Tag="Planned" />
                     </ComboBox>
                     <TextBox x:Name="TxtModGrade" Grid.Column="3" PlaceholderText="Note" Width="70" />
-                    <Button Grid.Column="4" Content="Hinzufügen" Background="#C50E1F" Click="BtnAddModule_Click" />
+                    <Button Grid.Column="4" Content="Hinzufügen" Style="{StaticResource AccentButtonStyle}" Click="BtnAddModule_Click" />
                 </Grid>
             </StackPanel>
 
-            <!-- Module List -->
-            <StackPanel Spacing="8">
-                <TextBlock Text="Module" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <StackPanel x:Name="PnlModules" Spacing="6" />
+            <StackPanel Spacing="6">
+                <TextBlock Text="Module" Style="{StaticResource SectionHeaderTextBlockStyle}" />
+                <StackPanel x:Name="PnlModules" Spacing="4" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
-

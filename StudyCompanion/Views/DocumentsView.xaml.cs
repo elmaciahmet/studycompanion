@@ -117,8 +117,10 @@ namespace StudyCompanion.Views
                 {
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Background = UiFactory.CreateBrush("#22252E"),
-                    BorderBrush = UiFactory.CreateBrush(isLocal ? "#2E7D52" : "#303440"),
+                    Background = UiFactory.GetThemeBrush("CardBackgroundFillColorDefaultBrush"),
+                    BorderBrush = isLocal
+                        ? UiFactory.GetThemeBrush("SystemFillColorSuccessBrush")
+                        : UiFactory.GetThemeBrush("CardStrokeColorDefaultBrush"),
                     Padding = new Thickness(10, 8, 10, 8),
                     Content = new StackPanel
                     {

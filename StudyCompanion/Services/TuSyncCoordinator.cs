@@ -278,6 +278,17 @@ namespace StudyCompanion.Services
             }
         }
 
+        public async Task SaveUiPreferencesAsync(string theme, string navigationMode)
+        {
+            if (_currentCredentials is null) return;
+            _currentCredentials.PreferredTheme = string.IsNullOrWhiteSpace(theme) ? "Default" : theme;
+            _currentCredentials.PreferredNavigationMode = string.IsNullOrWhiteSpace(navigationMode) ? "Left" : navigationMode;
+            if (_currentCredentials.RememberCredentials)
+            {
+                await _store.SaveCredentialsAsync(_currentCredentials).ConfigureAwait(false);
+            }
+        }
+
         public Task SaveAssignmentProgressAsync(string assignmentId, int percent)
         {
             AssignmentItem? item = _currentData.Assignments.FirstOrDefault(a => a.Id == assignmentId);
