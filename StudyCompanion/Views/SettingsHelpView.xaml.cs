@@ -111,7 +111,7 @@ namespace StudyCompanion.Views
 
             AddGroup("Abgleich", new UIElement[]
             {
-                CreateSettingRow("\uE895", "Automatisch abgleichen", "Daten alle 5 Minuten im Hintergrund aktualisieren", tglAutoSync),
+                CreateSettingRow("\uE895", "Automatisch abgleichen", "Daten alle jede Stunde im Hintergrund aktualisieren", tglAutoSync),
                 CreateSettingRow("\uE787", "MOSES-Stundenplan (ICS)", icsDesc, btnIcs),
                 CreateSettingRow("\uE839", "Verbindungsstatus", statusDesc, btnReauth)
             });
