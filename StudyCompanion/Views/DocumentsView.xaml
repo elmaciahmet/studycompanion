@@ -3,6 +3,7 @@
     x:Class="StudyCompanion.Views.DocumentsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:StudyCompanion.Models"
     KeyboardAcceleratorPlacementMode="Hidden"
     KeyDown="DocumentsView_KeyDown">
 
@@ -10,9 +11,13 @@
         <KeyboardAccelerator Key="Escape" Invoked="EscapeAccel_Invoked" />
         <KeyboardAccelerator Key="PageUp" Invoked="PageUpAccel_Invoked" />
         <KeyboardAccelerator Key="PageDown" Invoked="PageDownAccel_Invoked" />
+        <KeyboardAccelerator Key="Add" Modifiers="Control" Invoked="ZoomInAccel_Invoked" />
+        <KeyboardAccelerator Key="Subtract" Modifiers="Control" Invoked="ZoomOutAccel_Invoked" />
+        <KeyboardAccelerator Key="Number0" Modifiers="Control" Invoked="ZoomResetAccel_Invoked" />
+        <KeyboardAccelerator Key="C" Modifiers="Control" Invoked="CopyAccel_Invoked" />
     </UserControl.KeyboardAccelerators>
 
-    <!-- Full-Area Native PDF / Document Viewer (Bauplan 5-pdf) -->
+    <!-- Full-Area Native PDFium / Document Viewer -->
     <Grid RowDefinitions="Auto,*" Background="{ThemeResource LayerFillColorDefaultBrush}">
 
         <!-- Single Compact Top Toolbar -->
@@ -24,8 +29,8 @@
             Padding="16,10">
             <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="12">
 
-                <!-- Left: Back button & Title -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <!-- Left: Back button, Sidebar toggle, Title & Reference Jump-Back -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <Button
                         x:Name="BtnBack"
                         Style="{StaticResource CompactIconButtonStyle}"
@@ -34,12 +39,43 @@
                         Click="BtnBack_Click">
                         <FontIcon Glyph="&#xE72B;" FontSize="14" />
                     </Button>
+
+                    <ToggleButton
+                        x:Name="BtnToggleSidebar"
+                        Width="32"
+                        Height="32"
+                        Padding="6"
+                        CornerRadius="4"
+                        Visibility="Collapsed"
+                        AutomationProperties.Name="Seitenleiste ein- oder ausblenden"
+                        ToolTipService.ToolTip="Seitenübersicht ein-/ausblenden"
+                        Click="BtnToggleSidebar_Click">
+                        <FontIcon Glyph="&#xECA5;" FontSize="14" />
+                    </ToggleButton>
+
                     <TextBlock
                         x:Name="TxtViewerTitle"
                         Text="Dokument"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
                         VerticalAlignment="Center"
+                        MaxWidth="340"
                         TextTrimming="CharacterEllipsis" />
+
+                    <Button
+                        x:Name="BtnJumpBack"
+                        Style="{StaticResource SubtleButtonStyle}"
+                        MinHeight="28"
+                        Padding="8,2"
+                        CornerRadius="4"
+                        Visibility="Collapsed"
+                        AutomationProperties.Name="Zurück zur vorherigen Referenzseite"
+                        ToolTipService.ToolTip="Zurück zur Ausgangsstelle (Alt+Links)"
+                        Click="BtnJumpBack_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon Glyph="&#xE72B;" FontSize="11" />
+                            <TextBlock x:Name="TxtJumpBack" Text="Zurück" FontSize="12" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <!-- Center: Page jump + GPU Zoom controls -->
@@ -88,7 +124,7 @@
                         <Button
                             Style="{StaticResource CompactIconButtonStyle}"
                             AutomationProperties.Name="Verkleinern"
-                            ToolTipService.ToolTip="Verkleinern (Strg+Mausrad)"
+                            ToolTipService.ToolTip="Verkleinern (Strg+Mausrad / Strg+-)"
                             Click="BtnZoomOut_Click">
                             <FontIcon Glyph="&#xE71F;" FontSize="12" />
                         </Button>
@@ -100,12 +136,12 @@
                             CornerRadius="4"
                             Style="{StaticResource SubtleButtonStyle}"
                             AutomationProperties.Name="Zoom zurücksetzen"
-                            ToolTipService.ToolTip="Zoom zurücksetzen (100%)"
+                            ToolTipService.ToolTip="Zoom zurücksetzen (Strg+0)"
                             Click="BtnZoomReset_Click" />
                         <Button
                             Style="{StaticResource CompactIconButtonStyle}"
                             AutomationProperties.Name="Vergrößern"
-                            ToolTipService.ToolTip="Vergrößern (Strg+Mausrad)"
+                            ToolTipService.ToolTip="Vergrößern (Strg+Mausrad / Strg++)"
                             Click="BtnZoomIn_Click">
                             <FontIcon Glyph="&#xE8A3;" FontSize="12" />
                         </Button>
@@ -146,55 +182,243 @@
             </Grid>
         </Border>
 
-        <!-- Full-Area Document Surface -->
-        <Grid Grid.Row="1">
-            <ScrollViewer
-                x:Name="ScrlPdf"
-                ZoomMode="Enabled"
-                MinZoomFactor="0.5"
-                MaxZoomFactor="4.0"
-                HorizontalScrollMode="Auto"
-                VerticalScrollMode="Auto"
-                HorizontalScrollBarVisibility="Auto"
-                VerticalScrollBarVisibility="Auto"
-                ViewChanged="ScrlPdf_ViewChanged"
+        <!-- Main Split Area: Collapsible Thumbnail/Outline Sidebar + Document Surface -->
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+
+            <!-- Left Sidebar (188 px) -->
+            <Border
+                x:Name="BdrSidebar"
+                Grid.Column="0"
+                Width="188"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,1,0"
                 Visibility="Collapsed">
-                <Image
-                    x:Name="ImgPdfPage"
-                    Stretch="Uniform"
+                <Grid RowDefinitions="Auto,*">
+                    <!-- Optional Pages | Outlines tab switcher (shown only if PDF has bookmarks) -->
+                    <Grid
+                        x:Name="PnlSidebarTabs"
+                        Grid.Row="0"
+                        Padding="10,8,10,6"
+                        ColumnDefinitions="*,*"
+                        ColumnSpacing="4"
+                        Visibility="Collapsed">
+                        <Button
+                            x:Name="BtnTabPages"
+                            Grid.Column="0"
+                            Content="Seiten"
+                            HorizontalAlignment="Stretch"
+                            MinHeight="28"
+                            Padding="6,2"
+                            CornerRadius="4"
+                            FontSize="12"
+                            Click="BtnTabPages_Click" />
+                        <Button
+                            x:Name="BtnTabOutlines"
+                            Grid.Column="1"
+                            Content="Inhalt"
+                            HorizontalAlignment="Stretch"
+                            MinHeight="28"
+                            Padding="6,2"
+                            CornerRadius="4"
+                            FontSize="12"
+                            Click="BtnTabOutlines_Click" />
+                    </Grid>
+
+                    <!-- Virtualized Page Thumbnails List -->
+                    <ListView
+                        x:Name="LstThumbnails"
+                        Grid.Row="1"
+                        SelectionMode="Single"
+                        IsItemClickEnabled="True"
+                        ItemClick="LstThumbnails_ItemClick"
+                        ContainerContentChanging="LstThumbnails_ContainerContentChanging"
+                        Padding="8,8,8,16"
+                        ShowsScrollingPlaceholders="False">
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel Orientation="Vertical" CacheLength="1.5" />
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                <Setter Property="Padding" Value="0,4" />
+                                <Setter Property="Margin" Value="0,2" />
+                                <Setter Property="MinHeight" Value="40" />
+                                <Setter Property="CornerRadius" Value="4" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                    <Border
+                                        Background="White"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="3"
+                                        Padding="0">
+                                        <Image Stretch="Fill" />
+                                    </Border>
+                                    <TextBlock
+                                        FontSize="12"
+                                        HorizontalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <!-- Virtualized Chapter Outline List (shown when "Inhalt" tab is active) -->
+                    <ListView
+                        x:Name="LstOutlines"
+                        Grid.Row="1"
+                        SelectionMode="None"
+                        IsItemClickEnabled="True"
+                        ItemClick="LstOutlines_ItemClick"
+                        Padding="6,6,6,16"
+                        Visibility="Collapsed">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="8,6" />
+                                <Setter Property="MinHeight" Value="32" />
+                                <Setter Property="CornerRadius" Value="4" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="models:PdfOutlineEntry">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="{x:Bind IndentMargin}">
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Text="{x:Bind Title}"
+                                        FontSize="12"
+                                        TextTrimming="CharacterEllipsis"
+                                        VerticalAlignment="Center" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{x:Bind PageLabel}"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
+            </Border>
+
+            <!-- Document Viewport Area -->
+            <Grid x:Name="ViewportHostGrid" Grid.Column="1">
+                <!-- Dual-Mode Virtualized PDF Viewport (Continuous or Single-Page) -->
+                <!-- ZoomMode="Disabled" prevents DirectManipulation from intercepting Ctrl+Wheel and lingering after Ctrl release -->
+                <ScrollViewer
+                    x:Name="ScrlPdf"
+                    ZoomMode="Disabled"
+                    IsTabStop="True"
+                    HorizontalScrollMode="Auto"
+                    VerticalScrollMode="Auto"
+                    HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Auto"
+                    ViewChanged="ScrlPdf_ViewChanged"
+                    SizeChanged="ScrlPdf_SizeChanged"
+                    ContextRequested="ScrlPdf_ContextRequested"
+                    Visibility="Collapsed">
+                    <Canvas
+                        x:Name="PdfZoomHost"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Top">
+                        <Canvas
+                            x:Name="PdfPagesCanvas"
+                            Background="Transparent"
+                            RenderTransformOrigin="0,0">
+                            <Canvas.RenderTransform>
+                                <ScaleTransform x:Name="PdfCanvasScale" ScaleX="1" ScaleY="1" />
+                            </Canvas.RenderTransform>
+                        </Canvas>
+                    </Canvas>
+                </ScrollViewer>
+
+                <!-- Single Image Preview (PNG / JPG / BMP) -->
+                <ScrollViewer
+                    x:Name="ScrlImage"
+                    ZoomMode="Disabled"
+                    HorizontalScrollMode="Auto"
+                    VerticalScrollMode="Auto"
+                    HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Auto"
+                    Visibility="Collapsed">
+                    <Canvas
+                        x:Name="ImageZoomHost"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Top">
+                        <Border
+                            x:Name="ImageCard"
+                            Padding="24"
+                            RenderTransformOrigin="0,0"
+                            SizeChanged="ImageCard_SizeChanged">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="ImageCanvasScale" ScaleX="1" ScaleY="1" />
+                            </Border.RenderTransform>
+                            <Image
+                                x:Name="ImgSinglePreview"
+                                Stretch="Uniform"
+                                MaxWidth="960" />
+                        </Border>
+                    </Canvas>
+                </ScrollViewer>
+
+                <!-- Text Preview -->
+                <ScrollViewer
+                    x:Name="ScrlText"
+                    VerticalScrollBarVisibility="Auto"
+                    Visibility="Collapsed"
+                    Padding="36,24">
+                    <TextBlock
+                        x:Name="TxtFilePreview"
+                        TextWrapping="Wrap"
+                        IsTextSelectionEnabled="True"
+                        FontFamily="Consolas"
+                        FontSize="13" />
+                </ScrollViewer>
+
+                <!-- Loading / Unsupported / Error Placeholder -->
+                <StackPanel
+                    x:Name="PnlPlaceholder"
                     HorizontalAlignment="Center"
-                    VerticalAlignment="Top"
-                    Margin="24" />
-            </ScrollViewer>
+                    VerticalAlignment="Center"
+                    Spacing="10">
+                    <ProgressRing x:Name="PrgLoading" Width="28" Height="28" IsActive="False" Visibility="Collapsed" />
+                    <FontIcon Glyph="&#xE8A5;" FontSize="28" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock
+                        x:Name="TxtPlaceholder"
+                        Text="Dokument wird geladen…"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap"
+                        MaxWidth="380"
+                        TextAlignment="Center" />
+                </StackPanel>
 
-            <ScrollViewer
-                x:Name="ScrlText"
-                VerticalScrollBarVisibility="Auto"
-                Visibility="Collapsed"
-                Padding="36,24">
-                <TextBlock
-                    x:Name="TxtFilePreview"
-                    TextWrapping="Wrap"
-                    IsTextSelectionEnabled="True"
-                    FontFamily="Consolas"
-                    FontSize="13" />
-            </ScrollViewer>
-
-            <StackPanel
-                x:Name="PnlPlaceholder"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Spacing="10">
-                <ProgressRing x:Name="PrgLoading" Width="28" Height="28" IsActive="False" Visibility="Collapsed" />
-                <FontIcon Glyph="&#xE8A5;" FontSize="28" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <TextBlock
-                    x:Name="TxtPlaceholder"
-                    Text="Dokument wird geladen…"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    TextWrapping="Wrap"
-                    MaxWidth="380"
-                    TextAlignment="Center" />
-            </StackPanel>
+                <!-- Browser-Style Middle-Click Auto-Scroll Overlay -->
+                <Canvas
+                    x:Name="AutoScrollOverlayCanvas"
+                    Background="Transparent"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed">
+                    <Border
+                        x:Name="BdrAutoScrollAnchor"
+                        Width="30"
+                        Height="30"
+                        CornerRadius="15"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        Opacity="0.92"
+                        IsHitTestVisible="False">
+                        <FontIcon Glyph="&#xE759;" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Canvas>
+            </Grid>
         </Grid>
     </Grid>
 </UserControl>

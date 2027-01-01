@@ -43,7 +43,10 @@ namespace StudyCompanion.Views
             InitializeComponent();
             PdfViewer.CloseRequested += () => TryClosePdfViewer();
             PdfViewer.DocumentUpdated += RenderFilesPane;
+            PdfViewer.OpenExternalUriRequested += HandlePdfExternalUri;
         }
+
+        public void SetPdfViewMode(PdfViewMode mode) => PdfViewer.SetViewMode(mode);
 
         public void Initialize(TuSyncCoordinator coordinator)
         {
@@ -86,6 +89,26 @@ namespace StudyCompanion.Views
 
             RenderCourseSelectors();
             RenderFilesPane();
+        }
+
+        public bool TryNavigateBackInViewerOrClose()
+        {
+            if (PdfViewer.Visibility != Visibility.Visible)
+            {
+                return false;
+            }
+
+            if (PdfViewer.TryJumpHistoryBack())
+            {
+                return true;
+            }
+
+            return TryClosePdfViewer();
+        }
+
+        public bool TryNavigateForwardInViewer()
+        {
+            return PdfViewer.Visibility == Visibility.Visible && PdfViewer.TryJumpHistoryForward();
         }
 
         public bool TryClosePdfViewer()
@@ -472,6 +495,29 @@ namespace StudyCompanion.Views
             reload.Click += async (_, _) => await OpenDocumentInViewerAsync(doc, forceRedownload: true);
             menu.Items.Add(reload);
             return menu;
+        }
+
+        private async void HandlePdfExternalUri(string url, string title)
+        {
+            if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
+            {
+                return;
+            }
+
+            if (uri.Scheme.Equals("mailto", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    await Windows.System.Launcher.LaunchUriAsync(uri);
+                }
+                catch
+                {
+                    // Ignore mail handler launch errors
+                }
+                return;
+            }
+
+            OpenExternalLinkRequested?.Invoke(url, title, null);
         }
 
         private async Task OpenInDefaultAppAsync(DocumentItem doc)

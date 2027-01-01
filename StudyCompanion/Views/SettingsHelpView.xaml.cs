@@ -17,6 +17,7 @@ namespace StudyCompanion.Views
         public event Action<string>? ThemeChanged;
         public event Action<string>? NavigationModeChanged;
         public event Action<string>? LinkTargetChanged;
+        public event Action<string>? PdfViewModeChanged;
         public event Action<bool>? AutoSyncChanged;
         public event Action? IcsUrlUpdated;
 
@@ -30,6 +31,7 @@ namespace StudyCompanion.Views
             string currentTheme,
             string currentNavMode,
             string currentLinkTarget,
+            string currentPdfViewMode,
             bool autoSyncEnabled)
         {
             TuDashboardData data = coordinator.CurrentData;
@@ -73,11 +75,24 @@ namespace StudyCompanion.Views
                 }
             };
 
+            ComboBox cmbPdfMode = new() { MinWidth = 200 };
+            cmbPdfMode.Items.Add(new ComboBoxItem { Content = "Fortlaufend scrollen", Tag = "Continuous" });
+            cmbPdfMode.Items.Add(new ComboBoxItem { Content = "Einzelseite blättern", Tag = "SinglePage" });
+            cmbPdfMode.SelectedIndex = currentPdfViewMode.Equals("SinglePage", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            cmbPdfMode.SelectionChanged += (_, _) =>
+            {
+                if (cmbPdfMode.SelectedItem is ComboBoxItem ci && ci.Tag is string tag)
+                {
+                    PdfViewModeChanged?.Invoke(tag);
+                }
+            };
+
             AddGroup("Darstellung", new UIElement[]
             {
                 CreateSettingRow("\uE790", "Farbschema", "Hell, Dunkel oder wie im System", cmbTheme),
                 CreateSettingRow("\uF594", "Navigation", "Position der Seitenleiste", cmbNav),
-                CreateSettingRow("\uE71B", "Externe Links", "Standardziel beim Klick auf Abgaben und Portale", cmbLinkTarget)
+                CreateSettingRow("\uE71B", "Externe Links", "Standardziel beim Klick auf Abgaben und Portale", cmbLinkTarget),
+                CreateSettingRow("\uEA90", "PDF-Ansicht", "Seiten fortlaufend untereinander scrollen oder einzeln blättern", cmbPdfMode)
             });
 
             // 2. Abgleich
@@ -150,7 +165,7 @@ namespace StudyCompanion.Views
             AddGroup("Hilfe", new UIElement[]
             {
                 CreateSettingRow("\uE72E", "Anmeldung", "Nutze deinen tubIT-Benutzernamen (ohne @tu-berlin.de) und dein TU-Passwort. Studiengang und Semester werden automatisch erkannt."),
-                CreateSettingRow("\uE72B", "Tastenkürzel", "Strg+F: Suche • Alt+←/→ oder Maustasten: Zurück/Vorwärts • PDF-Viewer: Esc schließt, Strg+Mausrad zoomt, Bild auf/ab blättert.")
+                CreateSettingRow("\uE72B", "Tastenkürzel", "Strg+F: Suche • Alt+←/→ oder Maustasten: Zurück/Vorwärts • PDF-Viewer: Esc schließt, Strg+Mausrad zoomt, Mausrad-Klick scrollt, Text markieren & Strg+C kopiert, Bild auf/ab blättert.")
             });
         }
 

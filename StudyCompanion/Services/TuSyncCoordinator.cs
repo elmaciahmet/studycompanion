@@ -286,17 +286,25 @@ namespace StudyCompanion.Services
 
         public UiPreferences LoadUiPreferencesSync() => _store.LoadUiPreferencesSync();
 
-        public async Task SaveUiPreferencesAsync(string theme, string navigationMode, string? linkTarget = null)
+        public async Task SaveUiPreferencesAsync(
+            string theme,
+            string navigationMode,
+            string? linkTarget = null,
+            string? pdfViewMode = null)
         {
             string effectiveLinkTarget = string.IsNullOrWhiteSpace(linkTarget)
                 ? (_currentCredentials?.PreferredLinkTarget ?? LoadUiPreferencesSync().LinkTarget)
                 : linkTarget;
+            string effectivePdfViewMode = string.IsNullOrWhiteSpace(pdfViewMode)
+                ? (_currentCredentials?.PreferredPdfViewMode ?? LoadUiPreferencesSync().PdfViewMode)
+                : pdfViewMode;
 
             UiPreferences prefs = new()
             {
                 Theme = string.IsNullOrWhiteSpace(theme) ? "Default" : theme,
                 NavigationMode = string.IsNullOrWhiteSpace(navigationMode) ? "Left" : navigationMode,
-                LinkTarget = string.IsNullOrWhiteSpace(effectiveLinkTarget) ? "WebView" : effectiveLinkTarget
+                LinkTarget = string.IsNullOrWhiteSpace(effectiveLinkTarget) ? "WebView" : effectiveLinkTarget,
+                PdfViewMode = string.IsNullOrWhiteSpace(effectivePdfViewMode) ? "Continuous" : effectivePdfViewMode
             };
             await _store.SaveUiPreferencesAsync(prefs).ConfigureAwait(false);
 
@@ -304,6 +312,7 @@ namespace StudyCompanion.Services
             _currentCredentials.PreferredTheme = prefs.Theme;
             _currentCredentials.PreferredNavigationMode = prefs.NavigationMode;
             _currentCredentials.PreferredLinkTarget = prefs.LinkTarget;
+            _currentCredentials.PreferredPdfViewMode = prefs.PdfViewMode;
             if (_currentCredentials.RememberCredentials)
             {
                 await _store.SaveCredentialsAsync(_currentCredentials).ConfigureAwait(false);

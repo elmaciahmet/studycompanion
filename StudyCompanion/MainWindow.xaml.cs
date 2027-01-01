@@ -47,6 +47,7 @@ namespace StudyCompanion
         private string _activeSection = NavKeys.Heute;
         private string _searchQuery = string.Empty;
         private ExternalLinkMode _defaultLinkMode = ExternalLinkMode.WebView;
+        private PdfViewMode _pdfViewMode = PdfViewMode.Continuous;
         private CancellationTokenSource? _syncCts;
 
         public MainWindow()
@@ -80,6 +81,8 @@ namespace StudyCompanion
             ApplyTheme(savedPrefs.Theme);
             ApplyNavigationMode(savedPrefs.NavigationMode);
             _defaultLinkMode = ParseLinkMode(savedPrefs.LinkTarget);
+            _pdfViewMode = ParsePdfViewMode(savedPrefs.PdfViewMode);
+            _coursesView.SetPdfViewMode(_pdfViewMode);
 
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
@@ -200,17 +203,23 @@ namespace StudyCompanion
             _settingsHelpView.ThemeChanged += async theme =>
             {
                 ApplyTheme(theme);
-                await _coordinator.SaveUiPreferencesAsync(theme, GetCurrentNavModeString(), GetCurrentLinkTargetString());
+                await _coordinator.SaveUiPreferencesAsync(theme, GetCurrentNavModeString(), GetCurrentLinkTargetString(), GetCurrentPdfViewModeString());
             };
             _settingsHelpView.NavigationModeChanged += async mode =>
             {
                 ApplyNavigationMode(mode);
-                await _coordinator.SaveUiPreferencesAsync(GetCurrentThemeString(), mode, GetCurrentLinkTargetString());
+                await _coordinator.SaveUiPreferencesAsync(GetCurrentThemeString(), mode, GetCurrentLinkTargetString(), GetCurrentPdfViewModeString());
             };
             _settingsHelpView.LinkTargetChanged += async target =>
             {
                 _defaultLinkMode = ParseLinkMode(target);
-                await _coordinator.SaveUiPreferencesAsync(GetCurrentThemeString(), GetCurrentNavModeString(), target);
+                await _coordinator.SaveUiPreferencesAsync(GetCurrentThemeString(), GetCurrentNavModeString(), target, GetCurrentPdfViewModeString());
+            };
+            _settingsHelpView.PdfViewModeChanged += async mode =>
+            {
+                _pdfViewMode = ParsePdfViewMode(mode);
+                _coursesView.SetPdfViewMode(_pdfViewMode);
+                await _coordinator.SaveUiPreferencesAsync(GetCurrentThemeString(), GetCurrentNavModeString(), GetCurrentLinkTargetString(), GetCurrentPdfViewModeString());
             };
             _settingsHelpView.AutoSyncChanged += async enabled =>
             {
@@ -249,6 +258,14 @@ namespace StudyCompanion
 
         private string GetCurrentLinkTargetString() =>
             _defaultLinkMode == ExternalLinkMode.SystemBrowser ? "SystemBrowser" : "WebView";
+
+        private static PdfViewMode ParsePdfViewMode(string? raw) =>
+            string.Equals(raw, "SinglePage", StringComparison.OrdinalIgnoreCase)
+                ? PdfViewMode.SinglePage
+                : PdfViewMode.Continuous;
+
+        private string GetCurrentPdfViewModeString() =>
+            _pdfViewMode == PdfViewMode.SinglePage ? "SinglePage" : "Continuous";
 
         private void ApplyTheme(string theme)
         {
@@ -454,6 +471,8 @@ namespace StudyCompanion
                 ApplyTheme(creds.PreferredTheme);
                 ApplyNavigationMode(creds.PreferredNavigationMode);
                 _defaultLinkMode = ParseLinkMode(creds.PreferredLinkTarget);
+                _pdfViewMode = ParsePdfViewMode(creds.PreferredPdfViewMode);
+                _coursesView.SetPdfViewMode(_pdfViewMode);
             }
 
             UpdatePaneToggleVisibility();
@@ -514,6 +533,7 @@ namespace StudyCompanion
                         GetCurrentThemeString(),
                         GetCurrentNavModeString(),
                         GetCurrentLinkTargetString(),
+                        GetCurrentPdfViewModeString(),
                         _autoSyncEnabled);
                     break;
             }
@@ -629,7 +649,7 @@ namespace StudyCompanion
         {
             if (LoginScreen.Visibility == Visibility.Visible) return;
             if (WebOverlay.TryGoBackOrClose()) { UpdateNavigationChrome(); return; }
-            if (_activeSection == NavKeys.Kurse && _coursesView.TryClosePdfViewer()) { UpdateNavigationChrome(); return; }
+            if (_activeSection == NavKeys.Kurse && _coursesView.TryNavigateBackInViewerOrClose()) { UpdateNavigationChrome(); return; }
             if (_activeSection == NavKeys.Mail && _webmailView.TryCloseMobileDetail()) { UpdateNavigationChrome(); return; }
             if (_navHistory.TryGoBack(out string prev)) SwitchSection(prev, recordHistory: false);
         }
@@ -638,6 +658,7 @@ namespace StudyCompanion
         {
             if (LoginScreen.Visibility == Visibility.Visible) return;
             if (WebOverlay.TryGoForward()) { UpdateNavigationChrome(); return; }
+            if (_activeSection == NavKeys.Kurse && _coursesView.TryNavigateForwardInViewer()) { UpdateNavigationChrome(); return; }
             if (_navHistory.TryGoForward(out string next)) SwitchSection(next, recordHistory: false);
         }
 
