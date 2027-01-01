@@ -5,7 +5,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 using StudyCompanion.Models;
+using Windows.UI;
 
 namespace StudyCompanion.Helpers
 {
@@ -251,6 +253,46 @@ namespace StudyCompanion.Helpers
                     Style = GetStyle(textStyle)
                 }
             };
+        }
+
+        public static Color ResolveAccentColor()
+        {
+            if (Application.Current?.Resources is ResourceDictionary dict)
+            {
+                if (dict.TryGetValue("SystemAccentColor", out object accentObj) && accentObj is Color c)
+                {
+                    return c;
+                }
+                if (dict.TryGetValue("AccentFillColorDefaultBrush", out object brushObj) && brushObj is SolidColorBrush sb)
+                {
+                    return sb.Color;
+                }
+            }
+            return Color.FromArgb(255, 0, 120, 212);
+        }
+
+        public static Brush? GetThemeBrush(string key)
+        {
+            if (Application.Current?.Resources is ResourceDictionary dict &&
+                dict.TryGetValue(key, out object val) &&
+                val is Brush brush)
+            {
+                return brush;
+            }
+            return null;
+        }
+
+        public static ScrollViewer? FindDescendantScrollViewer(DependencyObject root)
+        {
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(root, i);
+                if (child is ScrollViewer sv) return sv;
+                ScrollViewer? nested = FindDescendantScrollViewer(child);
+                if (nested is not null) return nested;
+            }
+            return null;
         }
     }
 }

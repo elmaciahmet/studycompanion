@@ -14,6 +14,17 @@ namespace StudyCompanion.Models
 
     public readonly record struct PdfNormalizedRect(float Left, float Top, float Width, float Height);
 
+    public readonly record struct PageSlot(
+        uint PageIndex,
+        double TopY,
+        double LeftX,
+        double LogicalWidth,
+        double LogicalHeight,
+        double RawWidthDip,
+        double RawHeightDip);
+
+    public readonly record struct PdfScrollPosition(uint PageIndex, float NormalizedY);
+
     public sealed class PdfPageLink
     {
         public PdfNormalizedRect Bounds { get; init; }
