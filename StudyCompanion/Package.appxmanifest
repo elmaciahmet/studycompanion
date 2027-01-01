@@ -11,7 +11,7 @@
   <Identity
     Name="Izuuno.TUCompanion"
     Publisher="CN=AB27C497-3965-495E-9CA0-4E566901A95D"
-    Version="1.1.6.0" />
+    Version="1.2.8.0" />
 
   <mp:PhoneIdentity PhoneProductId="29185e09-95e5-47a2-8d3e-f3b8ae122d35" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
