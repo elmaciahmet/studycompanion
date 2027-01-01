@@ -6,6 +6,47 @@
     xmlns:local="using:StudyCompanion">
     <Application.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="CourseColor1Brush" Color="#B07A00" />
+                    <SolidColorBrush x:Key="CourseFill1Brush" Color="#33B07A00" />
+                    <SolidColorBrush x:Key="CourseColor2Brush" Color="#B4417A" />
+                    <SolidColorBrush x:Key="CourseFill2Brush" Color="#33B4417A" />
+                    <SolidColorBrush x:Key="CourseColor3Brush" Color="#2B6CB0" />
+                    <SolidColorBrush x:Key="CourseFill3Brush" Color="#332B6CB0" />
+                    <SolidColorBrush x:Key="CourseColor4Brush" Color="#C2571A" />
+                    <SolidColorBrush x:Key="CourseFill4Brush" Color="#33C2571A" />
+                    <SolidColorBrush x:Key="CourseColor5Brush" Color="#6B4FBB" />
+                    <SolidColorBrush x:Key="CourseFill5Brush" Color="#336B4FBB" />
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="CourseColor1Brush" Color="#F2C661" />
+                    <SolidColorBrush x:Key="CourseFill1Brush" Color="#33F2C661" />
+                    <SolidColorBrush x:Key="CourseColor2Brush" Color="#F29AC0" />
+                    <SolidColorBrush x:Key="CourseFill2Brush" Color="#33F29AC0" />
+                    <SolidColorBrush x:Key="CourseColor3Brush" Color="#7FBDF5" />
+                    <SolidColorBrush x:Key="CourseFill3Brush" Color="#337FBDF5" />
+                    <SolidColorBrush x:Key="CourseColor4Brush" Color="#F5A673" />
+                    <SolidColorBrush x:Key="CourseFill4Brush" Color="#33F5A673" />
+                    <SolidColorBrush x:Key="CourseColor5Brush" Color="#BDA8F7" />
+                    <SolidColorBrush x:Key="CourseFill5Brush" Color="#33BDA8F7" />
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="CourseColor1Brush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="CourseFill1Brush" Color="Transparent" />
+                    <SolidColorBrush x:Key="CourseColor2Brush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="CourseFill2Brush" Color="Transparent" />
+                    <SolidColorBrush x:Key="CourseColor3Brush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="CourseFill3Brush" Color="Transparent" />
+                    <SolidColorBrush x:Key="CourseColor4Brush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="CourseFill4Brush" Color="Transparent" />
+                    <SolidColorBrush x:Key="CourseColor5Brush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="CourseFill5Brush" Color="Transparent" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="ms-appx:///Styles/AppStyles.xaml" />

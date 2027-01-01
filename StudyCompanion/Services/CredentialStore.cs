@@ -24,6 +24,7 @@ namespace StudyCompanion.Services
 
         public string AppDataDirectory { get; }
         public string DownloadsDirectory { get; }
+        public string WebViewDataDirectory => Path.Combine(AppDataDirectory, "WebView2Data");
 
         public CredentialStore()
         {

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using StudyCompanion.Helpers;
@@ -10,150 +12,145 @@ namespace StudyCompanion.Views
 {
     public sealed partial class ExamsView : UserControl
     {
-        public event Action<string, string>? OpenUrlRequested;
+        public event Action<string, string, ExternalLinkMode?>? OpenExternalLinkRequested;
+
+        private TuDashboardData _data = new();
 
         public ExamsView()
         {
             InitializeComponent();
+            MosesSplitHost.Content = UiFactory.CreateExternalLinkSplitButton(
+                "In MOSES öffnen",
+                ShibbolethAuthService.MosesEntryUrl,
+                "MOSES – Prüfungen",
+                (u, t, m) => OpenExternalLinkRequested?.Invoke(u, t, m));
         }
 
         public void Render(TuDashboardData data, string searchQuery)
         {
-            TxtSemesterHeader.Text = $"Prüfungen & Klausuren – {data.CurrentSemester.DisplayName}";
+            _data = data;
+            TxtSubtitle.Text = SemesterHelper.FormatSemesterSubtitle(data.CurrentSemester);
 
-            // 1. Registered exams for current semester
             PnlRegistered.Children.Clear();
-            var registered = data.RegisteredExams
-                .Where(e => Match(searchQuery, e))
-                .ToList();
-
+            var registered = data.RegisteredExams.Where(e => Match(searchQuery, e)).ToList();
             if (registered.Count == 0)
             {
-                PnlRegistered.Children.Add(UiFactory.CreateCardWrapper(
-                    UiFactory.CreateEmptyText(
-                        $"Für {data.CurrentSemester.DisplayName} wurden keine angemeldeten Prüfungen gefunden.")));
+                PnlRegistered.Children.Add(UiFactory.CreateListCard(
+                    new UIElement[]
+                    {
+                        UiFactory.CreateEmptyText($"Für {data.CurrentSemester.DisplayName} wurden keine angemeldeten Prüfungen gefunden.")
+                    }));
             }
             else
             {
-                foreach (ExamItem exam in registered)
-                {
-                    PnlRegistered.Children.Add(BuildRegisteredCard(exam));
-                }
+                List<UIElement> rows = registered.Select(e => BuildExamRow(e, isRegistered: true)).ToList();
+                PnlRegistered.Children.Add(UiFactory.CreateListCard(rows));
             }
 
-            // 2. Unregistered exams from current ISIS courses
             PnlUnregistered.Children.Clear();
-            var unregistered = data.UnregisteredCourseExams
-                .Where(e => Match(searchQuery, e))
-                .ToList();
-
+            var unregistered = data.UnregisteredCourseExams.Where(e => Match(searchQuery, e)).ToList();
             if (unregistered.Count == 0)
             {
-                PnlUnregistered.Children.Add(UiFactory.CreateCardWrapper(
-                    UiFactory.CreateEmptyText(
-                        "Keine noch anzumeldenden Prüfungen in den aktuellen ISIS-Kursen gefunden.")));
+                PnlUnregistered.Children.Add(UiFactory.CreateListCard(
+                    new UIElement[]
+                    {
+                        UiFactory.CreateEmptyText("Keine noch anzumeldenden Prüfungen in den aktuellen ISIS-Kursen gefunden.")
+                    }));
             }
             else
             {
-                foreach (ExamItem exam in unregistered)
-                {
-                    PnlUnregistered.Children.Add(BuildUnregisteredCard(exam));
-                }
+                List<UIElement> rows = unregistered.Select(e => BuildExamRow(e, isRegistered: false)).ToList();
+                PnlUnregistered.Children.Add(UiFactory.CreateListCard(rows));
             }
         }
 
-        private UIElement BuildRegisteredCard(ExamItem exam)
+        private UIElement BuildExamRow(ExamItem exam, bool isRegistered)
         {
-            StackPanel card = UiFactory.CreateCardPanel();
-            Grid top = new() { ColumnSpacing = 8 };
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            int colorIdx = CourseColorHelper.GetColorIndex(exam.CourseName, _data);
 
-            StackPanel titleStack = new() { Spacing = 2 };
-            titleStack.Children.Add(UiFactory.CreateBoldText(exam.Title));
-            titleStack.Children.Add(UiFactory.CreateCaptionText($"{exam.ExamType} • Status: {exam.Status}" +
-                (string.IsNullOrWhiteSpace(exam.Room) ? "" : $" • Raum: {exam.Room}")));
-            Grid.SetColumn(titleStack, 0);
-            top.Children.Add(titleStack);
+            Grid outer = new() { ColumnSpacing = 4, MinHeight = 56 };
+            outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            outer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            Border badge = UiFactory.CreateBadge("Angemeldet", "Success");
-            Grid.SetColumn(badge, 1);
-            top.Children.Add(badge);
-            card.Children.Add(top);
+            Grid mainContent = new() { ColumnSpacing = 12 };
+            mainContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            mainContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            mainContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            Grid dates = new() { ColumnSpacing = 14 };
-            dates.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            dates.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            dates.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Border bar = CourseColorHelper.CreateCourseBar(colorIdx, 34);
+            Grid.SetColumn(bar, 0);
+            mainContent.Children.Add(bar);
 
-            AddDateBox(dates, 0, "Prüfungsdatum", exam.DateText);
-            AddDateBox(dates, 1, "Abmeldefrist", exam.WithdrawDeadlineText);
-            AddDateBox(dates, 2, "Zweittermin", exam.SecondAttemptDateText);
-            card.Children.Add(dates);
+            StackPanel left = new() { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            left.Children.Add(UiFactory.CreateBoldText(exam.Title, 14));
+            List<string> meta = new() { exam.ExamType };
+            if (!string.IsNullOrWhiteSpace(exam.Room)) meta.Add(exam.Room);
+            if (exam.EctsCredits.HasValue) meta.Add($"{exam.EctsCredits} LP");
+            if (!isRegistered) meta.Add("Aus ISIS-Kurs");
+            left.Children.Add(UiFactory.CreateCaptionText(string.Join(", ", meta)));
+            Grid.SetColumn(left, 1);
+            mainContent.Children.Add(left);
 
-            return card;
-        }
-
-        private UIElement BuildUnregisteredCard(ExamItem exam)
-        {
-            StackPanel card = UiFactory.CreateCardPanel();
-            Grid top = new() { ColumnSpacing = 8 };
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            StackPanel titleStack = new() { Spacing = 2 };
-            titleStack.Children.Add(UiFactory.CreateBoldText(exam.Title));
-            titleStack.Children.Add(UiFactory.CreateCaptionText($"Aus aktuellem ISIS-Kurs • {exam.ExamType}" +
-                (exam.EctsCredits.HasValue ? $" • {exam.EctsCredits} LP" : "")));
-            Grid.SetColumn(titleStack, 0);
-            top.Children.Add(titleStack);
-
-            Border badge = UiFactory.CreateBadge("Nicht angemeldet", "Caution");
-            Grid.SetColumn(badge, 1);
-            top.Children.Add(badge);
-            card.Children.Add(top);
-
-            Grid dates = new() { ColumnSpacing = 12 };
-            dates.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            dates.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            dates.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            dates.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            AddDateBox(dates, 0, "Anmeldefrist", exam.RegistrationDeadlineText);
-            AddDateBox(dates, 1, "Prüfungsdatum", exam.DateText);
-            AddDateBox(dates, 2, "Abmeldefrist", exam.WithdrawDeadlineText);
-            AddDateBox(dates, 3, "Zweittermin", exam.SecondAttemptDateText);
-            card.Children.Add(dates);
-
-            if (!string.IsNullOrWhiteSpace(exam.Url))
+            StackPanel right = new() { Spacing = 2, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            right.Children.Add(new TextBlock
             {
-                Button btnCourse = new() { Content = "ISIS-Kurs prüfen", HorizontalAlignment = HorizontalAlignment.Right };
-                btnCourse.Click += (_, _) => OpenUrlRequested?.Invoke(exam.Url, exam.Title);
-                card.Children.Add(btnCourse);
-            }
-
-            return card;
-        }
-
-        private static void AddDateBox(Grid grid, int col, string label, string value)
-        {
-            StackPanel box = UiFactory.CreateInnerCard();
-            box.Children.Add(new TextBlock
-            {
-                Text = label,
-                Style = UiFactory.GetStyle("SecondaryCaptionTextBlockStyle")
+                Text = exam.DateText,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Right
             });
-            box.Children.Add(new TextBlock { Text = value, FontSize = 12, TextWrapping = TextWrapping.Wrap });
-            Grid.SetColumn(box, col);
-            grid.Children.Add(box);
+            string nextDeadline = isRegistered
+                ? $"Abmeldefrist: {exam.WithdrawDeadlineText}"
+                : $"Anmeldefrist: {exam.RegistrationDeadlineText}";
+            right.Children.Add(new TextBlock
+            {
+                Text = nextDeadline,
+                Style = UiFactory.GetStyle("SecondaryCaptionTextBlockStyle"),
+                HorizontalAlignment = HorizontalAlignment.Right
+            });
+            Grid.SetColumn(right, 2);
+            mainContent.Children.Add(right);
+
+            MenuFlyout menu = UiFactory.CreateLinkContextMenu(
+                exam.Url,
+                exam.Title,
+                (u, t, m) => OpenExternalLinkRequested?.Invoke(u, t, m));
+
+            Button rowBtn = new()
+            {
+                Style = UiFactory.GetStyle("ListRowButtonStyle"),
+                Content = mainContent,
+                ContextFlyout = menu
+            };
+            ToolTipService.SetToolTip(
+                rowBtn,
+                $"{exam.Title}\n" +
+                $"Termin: {exam.DateText}\n" +
+                (isRegistered ? "" : $"Anmeldefrist: {exam.RegistrationDeadlineText}\n") +
+                $"Abmeldefrist: {exam.WithdrawDeadlineText}\n" +
+                $"Zweittermin: {exam.SecondAttemptDateText}");
+
+            rowBtn.Click += (_, _) =>
+            {
+                if (!string.IsNullOrWhiteSpace(exam.Url))
+                {
+                    OpenExternalLinkRequested?.Invoke(exam.Url, exam.Title, null);
+                }
+            };
+
+            Grid.SetColumn(rowBtn, 0);
+            outer.Children.Add(rowBtn);
+
+            Button moreBtn = UiFactory.CreateMoreActionsButton(menu, $"Weitere Aktionen für {exam.Title}");
+            moreBtn.Margin = new Thickness(0, 0, 8, 0);
+            Grid.SetColumn(moreBtn, 1);
+            outer.Children.Add(moreBtn);
+
+            return outer;
         }
 
         private static bool Match(string q, ExamItem e) =>
             string.IsNullOrWhiteSpace(q) ||
             HtmlParsingHelper.ContainsAny($"{e.Title} {e.ExamType} {e.Status} {e.Room} {e.DateText}", q);
-
-        private void BtnOpenMoses_Click(object sender, RoutedEventArgs e) =>
-            OpenUrlRequested?.Invoke(ShibbolethAuthService.MosesEntryUrl, "MOSES – Prüfungen");
     }
 }
-

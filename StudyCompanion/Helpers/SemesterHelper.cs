@@ -108,6 +108,44 @@ namespace StudyCompanion.Helpers
             return 180;
         }
 
+        public static DateTimeOffset GetMonday(DateTimeOffset date)
+        {
+            DateTime local = date.ToLocalTime().Date;
+            int diff = ((int)local.DayOfWeek + 6) % 7;
+            return new DateTimeOffset(local.AddDays(-diff), date.ToLocalTime().Offset);
+        }
+
+        public static int? GetLectureWeekForDate(SemesterInfo semester, DateTimeOffset targetDate)
+        {
+            if (semester.FirstLectureMonday.HasValue)
+            {
+                DateTime targetMonday = GetMonday(targetDate).Date;
+                DateTime startMonday = semester.FirstLectureMonday.Value.ToLocalTime().Date;
+                if (semester.LecturePeriodEnd.HasValue && targetDate.ToLocalTime().Date > semester.LecturePeriodEnd.Value.ToLocalTime().Date)
+                {
+                    return null;
+                }
+
+                int week = (int)Math.Floor((targetMonday - startMonday).TotalDays / 7.0) + 1;
+                return week is >= 1 and <= 20 ? week : null;
+            }
+
+            if (targetDate.ToLocalTime().Date == DateTime.Today && semester.CurrentLectureWeek is >= 1 and <= 20)
+            {
+                return semester.CurrentLectureWeek;
+            }
+
+            return null;
+        }
+
+        public static string FormatSemesterSubtitle(SemesterInfo semester, DateTimeOffset? forDate = null)
+        {
+            int? week = GetLectureWeekForDate(semester, forDate ?? DateTimeOffset.Now);
+            return week.HasValue
+                ? $"{semester.DisplayName}, Vorlesungswoche {week.Value}"
+                : semester.DisplayName;
+        }
+
         private static int NormalizeYear(string raw)
         {
             int parsed = int.Parse(raw);
