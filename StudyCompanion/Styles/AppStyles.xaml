@@ -3,84 +3,109 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- TU Berlin brand accent (used sparingly for logo badge & subtle brand indicators) -->
+    <!-- TU Berlin brand accent (login fallback logo only) -->
     <SolidColorBrush x:Key="TuBrandBrush" Color="#C50E1F" />
     <SolidColorBrush x:Key="TuBrandTextBrush" Color="#FFFFFF" />
-
-    <!-- Spacing tokens matching WinUI Gallery -->
-    <x:Double x:Key="SettingsCardSpacing">4</x:Double>
 
     <!-- Fallback root background if Mica is unsupported -->
     <Style x:Key="FallbackRootGridStyle" TargetType="Grid">
         <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
     </Style>
 
-    <!-- Primary content card (StackPanel) -->
-    <Style x:Key="CardPanelStyle" TargetType="StackPanel">
+    <!-- Primary card container ("One list is one card") -->
+    <Style x:Key="ListCardBorderStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
-        <Setter Property="Padding" Value="16,14" />
-        <Setter Property="Spacing" Value="8" />
+        <Setter Property="CornerRadius" Value="8" />
     </Style>
 
-    <!-- Primary content card (Border) -->
+    <!-- Keep CardBorderStyle & CardPanelStyle as aliases aligned to Bauplan metrics -->
     <Style x:Key="CardBorderStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+        <Setter Property="CornerRadius" Value="8" />
     </Style>
 
-    <!-- Subtle inner card (StackPanel) -->
-    <Style x:Key="SubtleCardPanelStyle" TargetType="StackPanel">
-        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
-        <Setter Property="Padding" Value="12,10" />
-        <Setter Property="Spacing" Value="4" />
-    </Style>
-
-    <!-- WinUI Gallery style settings row card -->
-    <Style x:Key="SettingsRowCardStyle" TargetType="Border">
+    <Style x:Key="CardPanelStyle" TargetType="StackPanel">
         <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
-        <Setter Property="Padding" Value="16,12" />
-        <Setter Property="MinHeight" Value="64" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="16,14" />
+        <Setter Property="Spacing" Value="8" />
     </Style>
 
-    <!-- Dynamic list card buttons (theme-reactive via ThemeResource) -->
-    <Style x:Key="ListCardButtonStyle" TargetType="Button">
+    <!-- Divider line between rows inside a list card -->
+    <Style x:Key="ListRowDividerStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="Height" Value="1" />
+    </Style>
+
+    <!-- Vertical divider line in timetable -->
+    <Style x:Key="VerticalDividerStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="Width" Value="1" />
+    </Style>
+
+    <!-- Clickable list row inside a list card -->
+    <Style
+        x:Key="ListRowButtonStyle"
+        BasedOn="{StaticResource SubtleButtonStyle}"
+        TargetType="Button">
         <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="HorizontalContentAlignment" Value="Left" />
-        <Setter Property="Padding" Value="12,10" />
-        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="MinHeight" Value="54" />
+        <Setter Property="Padding" Value="14,10" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <!-- Course selector items in Kurse left pane -->
+    <Style
+        x:Key="CourseNavItemButtonStyle"
+        BasedOn="{StaticResource SubtleButtonStyle}"
+        TargetType="Button">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="BorderThickness" Value="0" />
     </Style>
 
     <Style
-        x:Key="ListCardAccentButtonStyle"
-        BasedOn="{StaticResource ListCardButtonStyle}"
+        x:Key="CourseNavItemSelectedButtonStyle"
+        BasedOn="{StaticResource CourseNavItemButtonStyle}"
         TargetType="Button">
-        <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
-        <Setter Property="BorderThickness" Value="2,1,1,1" />
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
     </Style>
 
+    <!-- Clickable group header (replaces "Alle ansehen" buttons) -->
     <Style
-        x:Key="ListCardSuccessButtonStyle"
-        BasedOn="{StaticResource ListCardButtonStyle}"
+        x:Key="GroupHeaderButtonStyle"
+        BasedOn="{StaticResource SubtleButtonStyle}"
         TargetType="Button">
-        <Setter Property="BorderBrush" Value="{ThemeResource SystemFillColorSuccessBrush}" />
-        <Setter Property="BorderThickness" Value="2,1,1,1" />
+        <Setter Property="Padding" Value="6,3" />
+        <Setter Property="Margin" Value="-6,0,0,0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
 
-    <!-- Badges -->
+    <!-- Subtle icon-only action button (e.g. "..." menu, paging arrows) -->
+    <Style
+        x:Key="CompactIconButtonStyle"
+        BasedOn="{StaticResource SubtleButtonStyle}"
+        TargetType="Button">
+        <Setter Property="MinWidth" Value="32" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="6" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+
+    <!-- Badges (minimum 12 px) -->
     <Style x:Key="BadgeBorderStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
@@ -107,7 +132,7 @@
     </Style>
 
     <Style x:Key="BadgeTextStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
     </Style>
@@ -126,63 +151,184 @@
         <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
     </Style>
 
-    <!-- Timetable grid styles -->
-    <Style x:Key="WeekHeaderBorderStyle" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="4" />
-    </Style>
-
-    <Style x:Key="WeekColumnCanvasStyle" TargetType="Canvas">
-        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
-    </Style>
-
-    <Style x:Key="WeekHourDividerStyle" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
-        <Setter Property="Height" Value="1" />
-    </Style>
-
-    <Style x:Key="TimetableBlockButtonStyle" TargetType="Button">
-        <Setter Property="HorizontalContentAlignment" Value="Left" />
-        <Setter Property="VerticalContentAlignment" Value="Top" />
-        <Setter Property="Padding" Value="6,4" />
-        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
-        <Setter Property="BorderThickness" Value="3,1,1,1" />
-        <Setter Property="CornerRadius" Value="5" />
-    </Style>
-
-    <Style
-        x:Key="TimetableMosesBlockButtonStyle"
-        BasedOn="{StaticResource TimetableBlockButtonStyle}"
-        TargetType="Button">
-        <Setter Property="BorderBrush" Value="{StaticResource TuBrandBrush}" />
-    </Style>
-
-    <!-- ECTS row -->
-    <Style x:Key="EctsRowGridStyle" TargetType="Grid">
-        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="Padding" Value="14,10" />
-    </Style>
-
-    <!-- Section header matching WinUI Gallery SettingsPage -->
-    <Style
-        x:Key="SectionHeaderTextBlockStyle"
-        BasedOn="{StaticResource BodyStrongTextBlockStyle}"
-        TargetType="TextBlock">
-        <Setter Property="Margin" Value="1,16,0,6" />
-    </Style>
-
-    <!-- Secondary caption text -->
+    <!-- Typography helpers (all >= 12 px) -->
     <Style
         x:Key="SecondaryCaptionTextBlockStyle"
         BasedOn="{StaticResource CaptionTextBlockStyle}"
         TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <Style
+        x:Key="CriticalCaptionTextStyle"
+        BasedOn="{StaticResource CaptionTextBlockStyle}"
+        TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+    </Style>
+
+    <Style
+        x:Key="SectionHeaderTextBlockStyle"
+        BasedOn="{StaticResource BodyStrongTextBlockStyle}"
+        TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,0,0,0" />
+    </Style>
+
+    <!-- Drei-Wochen-Band & Timetable accent styles -->
+    <Style x:Key="TodayBadgeBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Setter Property="CornerRadius" Value="11" />
+        <Setter Property="Padding" Value="7,1" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="TodayBadgeTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="WeekendCellBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+    </Style>
+
+    <Style x:Key="NowLineBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Setter Property="Height" Value="2" />
+    </Style>
+
+    <Style x:Key="NowDotBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Setter Property="Width" Value="8" />
+        <Setter Property="Height" Value="8" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+
+    <Style x:Key="UnreadDotBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Setter Property="Width" Value="8" />
+        <Setter Property="Height" Value="8" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- LP-Konto segmented progress bar -->
+    <Style x:Key="EctsTrackBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Height" Value="12" />
+    </Style>
+
+    <Style x:Key="EctsPassedSegmentStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+    </Style>
+
+    <Style x:Key="EctsInProgressSegmentStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource CourseColor1Brush}" />
+    </Style>
+
+    <Style x:Key="EctsPlannedSegmentStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
+    </Style>
+
+    <!-- Course Color Accent Bars (0..4 => CourseColor1..5) -->
+    <Style x:Key="CourseBar0Style" TargetType="Border">
+        <Setter Property="Width" Value="3" />
+        <Setter Property="CornerRadius" Value="1.5" />
+        <Setter Property="Background" Value="{ThemeResource CourseColor1Brush}" />
+    </Style>
+    <Style x:Key="CourseBar1Style" TargetType="Border">
+        <Setter Property="Width" Value="3" />
+        <Setter Property="CornerRadius" Value="1.5" />
+        <Setter Property="Background" Value="{ThemeResource CourseColor2Brush}" />
+    </Style>
+    <Style x:Key="CourseBar2Style" TargetType="Border">
+        <Setter Property="Width" Value="3" />
+        <Setter Property="CornerRadius" Value="1.5" />
+        <Setter Property="Background" Value="{ThemeResource CourseColor3Brush}" />
+    </Style>
+    <Style x:Key="CourseBar3Style" TargetType="Border">
+        <Setter Property="Width" Value="3" />
+        <Setter Property="CornerRadius" Value="1.5" />
+        <Setter Property="Background" Value="{ThemeResource CourseColor4Brush}" />
+    </Style>
+    <Style x:Key="CourseBar4Style" TargetType="Border">
+        <Setter Property="Width" Value="3" />
+        <Setter Property="CornerRadius" Value="1.5" />
+        <Setter Property="Background" Value="{ThemeResource CourseColor5Brush}" />
+    </Style>
+
+    <!-- Drei-Wochen-Band Flags (Left-anchored) -->
+    <Style x:Key="BandFlagLeft0Style" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor1Brush}" />
+        <Setter Property="BorderThickness" Value="3,1,1,1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="8,3" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+    <Style x:Key="BandFlagLeft1Style" BasedOn="{StaticResource BandFlagLeft0Style}" TargetType="Button">
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor2Brush}" />
+    </Style>
+    <Style x:Key="BandFlagLeft2Style" BasedOn="{StaticResource BandFlagLeft0Style}" TargetType="Button">
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor3Brush}" />
+    </Style>
+    <Style x:Key="BandFlagLeft3Style" BasedOn="{StaticResource BandFlagLeft0Style}" TargetType="Button">
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor4Brush}" />
+    </Style>
+    <Style x:Key="BandFlagLeft4Style" BasedOn="{StaticResource BandFlagLeft0Style}" TargetType="Button">
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor5Brush}" />
+    </Style>
+
+    <!-- Drei-Wochen-Band Flags (Right-anchored, flipped near right edge) -->
+    <Style x:Key="BandFlagRight0Style" BasedOn="{StaticResource BandFlagLeft0Style}" TargetType="Button">
+        <Setter Property="BorderThickness" Value="1,1,3,1" />
+        <Setter Property="HorizontalContentAlignment" Value="Right" />
+    </Style>
+    <Style x:Key="BandFlagRight1Style" BasedOn="{StaticResource BandFlagRight0Style}" TargetType="Button">
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor2Brush}" />
+    </Style>
+    <Style x:Key="BandFlagRight2Style" BasedOn="{StaticResource BandFlagRight0Style}" TargetType="Button">
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor3Brush}" />
+    </Style>
+    <Style x:Key="BandFlagRight3Style" BasedOn="{StaticResource BandFlagRight0Style}" TargetType="Button">
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor4Brush}" />
+    </Style>
+    <Style x:Key="BandFlagRight4Style" BasedOn="{StaticResource BandFlagRight0Style}" TargetType="Button">
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor5Brush}" />
+    </Style>
+
+    <!-- Timetable blocks (20% course color fill + 3 px left bar) -->
+    <Style x:Key="TimetableBlock0Style" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource CourseFill1Brush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor1Brush}" />
+        <Setter Property="BorderThickness" Value="3,0,0,0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Top" />
+    </Style>
+    <Style x:Key="TimetableBlock1Style" BasedOn="{StaticResource TimetableBlock0Style}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource CourseFill2Brush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor2Brush}" />
+    </Style>
+    <Style x:Key="TimetableBlock2Style" BasedOn="{StaticResource TimetableBlock0Style}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource CourseFill3Brush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor3Brush}" />
+    </Style>
+    <Style x:Key="TimetableBlock3Style" BasedOn="{StaticResource TimetableBlock0Style}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource CourseFill4Brush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor4Brush}" />
+    </Style>
+    <Style x:Key="TimetableBlock4Style" BasedOn="{StaticResource TimetableBlock0Style}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource CourseFill5Brush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CourseColor5Brush}" />
     </Style>
 
 </ResourceDictionary>

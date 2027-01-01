@@ -23,6 +23,17 @@
                 </Button>
             </Grid>
         </Border>
-        <WebView2 x:Name="TuWebView" Grid.Row="1" />
+        <Grid Grid.Row="1">
+            <Border x:Name="WebViewHost" />
+            <StackPanel
+                x:Name="PnlStarting"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="10"
+                Visibility="Collapsed">
+                <ProgressRing x:Name="PrgStarting" Width="28" Height="28" IsActive="False" />
+                <TextBlock Text="Browser wird gestartet…" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>

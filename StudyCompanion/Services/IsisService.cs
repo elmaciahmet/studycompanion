@@ -528,7 +528,8 @@ namespace StudyCompanion.Services
                         NextEnd = end,
                         Room = WebUtility.HtmlDecode(GetString(ev, "location")),
                         CourseUrl = url,
-                        Source = "ISIS"
+                        Source = "ISIS",
+                        IsRecurringWeekly = false
                     });
                 }
             }
@@ -667,10 +668,11 @@ namespace StudyCompanion.Services
 
         private static string FormatFileSize(long bytes)
         {
+            CultureInfo de = CultureInfo.GetCultureInfo("de-DE");
             if (bytes < 1024) return $"{bytes} B";
             double kb = bytes / 1024.0;
-            if (kb < 1024) return $"{kb:F0} KB";
-            return $"{kb / 1024.0:F1} MB";
+            if (kb < 1024) return $"{kb.ToString("F0", de)} KB";
+            return $"{(kb / 1024.0).ToString("F1", de)} MB";
         }
 
         private static string FormatGermanDueDate(DateTimeOffset due)

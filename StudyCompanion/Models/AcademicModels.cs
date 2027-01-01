@@ -12,6 +12,9 @@ namespace StudyCompanion.Models
         public DateTimeOffset EndDate { get; set; }
         public DateTimeOffset ExamWindowStart { get; set; }
         public DateTimeOffset ExamWindowEnd { get; set; }
+        public int? CurrentLectureWeek { get; set; }
+        public DateTimeOffset? FirstLectureMonday { get; set; }
+        public DateTimeOffset? LecturePeriodEnd { get; set; }
     }
 
     public sealed class CourseItem
@@ -47,6 +50,7 @@ namespace StudyCompanion.Models
         public string CourseUrl { get; set; } = string.Empty;
         public string ScriptPdfUrl { get; set; } = string.Empty;
         public string Source { get; set; } = "MOSES";
+        public bool IsRecurringWeekly { get; set; } = true;
     }
 
     public sealed class AssignmentItem
@@ -62,6 +66,8 @@ namespace StudyCompanion.Models
         public string Url { get; set; } = string.Empty;
         public string ActionLabel { get; set; } = "Öffnen";
         public bool IsSubmitted { get; set; }
+        public bool IsCompleted { get; set; }
+        public bool IsOpen => !IsCompleted && !IsSubmitted;
     }
 
     public sealed class ExamItem
@@ -91,6 +97,7 @@ namespace StudyCompanion.Models
         public string FileName { get; set; } = string.Empty;
         public string Extension { get; set; } = ".pdf";
         public string CourseName { get; set; } = string.Empty;
+        public string SectionName { get; set; } = "Allgemeines";
         public string FileSizeText { get; set; } = string.Empty;
         public string ModifiedText { get; set; } = string.Empty;
         public string DownloadUrl { get; set; } = string.Empty;

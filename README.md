@@ -89,4 +89,4 @@ Publish profiles for `win-x64`, `win-x86`, and `win-arm64` are available under `
 
 Code in this repository is licensed under the PolyForm Noncommercial License 1.0.0 (see [`LICENSE.txt`](LICENSE.txt)). Documentation and media are licensed under CC BY-NC 4.0.
 
-For commercial licensing inquiries, contact: you@example.com
+For commercial licensing inquiries, contact: hundert011@outlook.de

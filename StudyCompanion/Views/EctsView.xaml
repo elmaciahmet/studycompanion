@@ -5,67 +5,94 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="14" Padding="0,0,4,24">
+        <StackPanel Padding="36,26,36,28" Spacing="22">
 
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Text="ECTS-Rechner (Prototyp)" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="TxtProgramHint" Text="Automatisch vorbefüllt aus MOSES-Leistungen &amp; aktuellen ISIS-Kursen." Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
-                </StackPanel>
-                <ComboBox x:Name="CmbTargetCredits" Grid.Column="1" Header="Ziel-LP" SelectedIndex="1" SelectionChanged="CmbTargetCredits_SelectionChanged">
-                    <ComboBoxItem Content="120 LP (Master)" Tag="120" />
-                    <ComboBoxItem Content="180 LP (Bachelor)" Tag="180" />
-                    <ComboBoxItem Content="210 LP" Tag="210" />
-                    <ComboBoxItem Content="240 LP" Tag="240" />
-                </ComboBox>
-            </Grid>
+            <!-- Fixed Page Header -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
-                <StackPanel Grid.Column="0" Style="{StaticResource CardPanelStyle}" Spacing="2">
-                    <TextBlock Text="Erreicht" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
-                    <TextBlock x:Name="TxtEarned" Text="0 LP" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="LP-Konto" Style="{StaticResource TitleTextBlockStyle}" />
+                    <TextBlock x:Name="TxtSubtitle" Text="Studienfortschritt" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Style="{StaticResource CardPanelStyle}" Spacing="2">
-                    <TextBlock Text="Laufend" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
-                    <TextBlock x:Name="TxtInProgress" Text="0 LP" Style="{StaticResource SubtitleTextBlockStyle}" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Style="{StaticResource CardPanelStyle}" Spacing="2">
-                    <TextBlock Text="Verbleibend" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
-                    <TextBlock x:Name="TxtRemaining" Text="180 LP" Style="{StaticResource SubtitleTextBlockStyle}" />
-                </StackPanel>
-                <StackPanel Grid.Column="3" Style="{StaticResource CardPanelStyle}" Spacing="2">
-                    <TextBlock Text="Schnitt / Restsemester" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
-                    <TextBlock x:Name="TxtGpaSemesters" Text="— / 6 Sem." Style="{StaticResource SubtitleTextBlockStyle}" />
-                </StackPanel>
-            </Grid>
 
-            <StackPanel Style="{StaticResource CardPanelStyle}" Spacing="6">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0" Text="Studienfortschritt" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="TxtProgressPct" Grid.Column="1" Text="0%" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
-                </Grid>
-                <ProgressBar x:Name="PrgEarned" Value="0" Maximum="100" />
-                <TextBlock x:Name="TxtProjected" Text="Nach aktuellem Semester: 180 LP verbleibend" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
-            </StackPanel>
-
-            <StackPanel Style="{StaticResource CardPanelStyle}" Spacing="8">
-                <TextBlock Text="Modul hinzufügen" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <Grid ColumnDefinitions="3*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-                    <TextBox x:Name="TxtModTitle" Grid.Column="0" PlaceholderText="Modulname (z. B. Stochastik)" />
-                    <NumberBox x:Name="NumModCredits" Grid.Column="1" Value="6" Minimum="1" Maximum="30" SpinButtonPlacementMode="Compact" Width="90" />
-                    <ComboBox x:Name="CmbModStatus" Grid.Column="2" SelectedIndex="2">
-                        <ComboBoxItem Content="Bestanden" Tag="Passed" />
-                        <ComboBoxItem Content="Laufend" Tag="InProgress" />
-                        <ComboBoxItem Content="Geplant" Tag="Planned" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <ComboBox
+                        x:Name="CmbTargetCredits"
+                        MinWidth="136"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Ziel-Leistungspunkte"
+                        SelectionChanged="CmbTargetCredits_SelectionChanged">
+                        <ComboBoxItem Content="120 LP (Master)" Tag="120" />
+                        <ComboBoxItem Content="180 LP (Bachelor)" Tag="180" />
+                        <ComboBoxItem Content="210 LP" Tag="210" />
+                        <ComboBoxItem Content="240 LP" Tag="240" />
                     </ComboBox>
-                    <TextBox x:Name="TxtModGrade" Grid.Column="3" PlaceholderText="Note" Width="70" />
-                    <Button Grid.Column="4" Content="Hinzufügen" Style="{StaticResource AccentButtonStyle}" Click="BtnAddModule_Click" />
-                </Grid>
-            </StackPanel>
+                    <Button
+                        Content="Modul eintragen"
+                        Style="{StaticResource AccentButtonStyle}"
+                        MinHeight="32"
+                        CornerRadius="4"
+                        Click="BtnAddModule_Click" />
+                </StackPanel>
+            </Grid>
 
-            <StackPanel Spacing="6">
-                <TextBlock Text="Module" Style="{StaticResource SectionHeaderTextBlockStyle}" />
-                <StackPanel x:Name="PnlModules" Spacing="4" />
+            <!-- Summary Card: Large LP number + GPA + 3-part bar -->
+            <Border Style="{StaticResource ListCardBorderStyle}" Padding="20,18">
+                <StackPanel Spacing="14">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock
+                            x:Name="TxtHeadlineCredits"
+                            Grid.Column="0"
+                            Text="0 von 180 LP"
+                            Style="{StaticResource TitleTextBlockStyle}"
+                            VerticalAlignment="Center" />
+
+                        <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="1">
+                            <TextBlock
+                                x:Name="TxtGpa"
+                                Text="Schnitt: —"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                HorizontalAlignment="Right" />
+                            <TextBlock
+                                x:Name="TxtRemainingSemesters"
+                                Text=""
+                                Style="{StaticResource SecondaryCaptionTextBlockStyle}"
+                                HorizontalAlignment="Right" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 3-Part Segmented Bar (bestanden / laufend / geplant / offen) -->
+                    <Border Style="{StaticResource EctsTrackBorderStyle}">
+                        <Grid x:Name="SegBarGrid" CornerRadius="5">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="ColPassed" Width="0*" />
+                                <ColumnDefinition x:Name="ColInProgress" Width="0*" />
+                                <ColumnDefinition x:Name="ColPlanned" Width="0*" />
+                                <ColumnDefinition x:Name="ColRemaining" Width="180*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource EctsPassedSegmentStyle}" />
+                            <Border Grid.Column="1" Style="{StaticResource EctsInProgressSegmentStyle}" />
+                            <Border Grid.Column="2" Style="{StaticResource EctsPlannedSegmentStyle}" />
+                        </Grid>
+                    </Border>
+
+                    <TextBlock x:Name="TxtLegend" Text="" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Module List Card -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Module" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <StackPanel x:Name="PnlModules" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

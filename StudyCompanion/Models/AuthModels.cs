@@ -8,6 +8,18 @@ namespace StudyCompanion.Models
         WebViewShibboleth
     }
 
+    public enum ExternalLinkMode
+    {
+        WebView,
+        SystemBrowser
+    }
+
+    public enum PdfViewMode
+    {
+        Continuous,
+        SinglePage
+    }
+
     public sealed class UserCredentials
     {
         public string Username { get; set; } = string.Empty;
@@ -19,6 +31,9 @@ namespace StudyCompanion.Models
         public AuthMode PreferredAuthMode { get; set; } = AuthMode.DirectShibboleth;
         public string PreferredTheme { get; set; } = "Default";
         public string PreferredNavigationMode { get; set; } = "Left";
+        public string PreferredLinkTarget { get; set; } = "WebView";
+        public string PreferredPdfViewMode { get; set; } = "Continuous";
+        public string MosesIcsUrl { get; set; } = string.Empty;
 
         public string GetEffectiveDisplayName()
         {
@@ -53,6 +68,8 @@ namespace StudyCompanion.Models
     {
         public string Theme { get; set; } = "Default";
         public string NavigationMode { get; set; } = "Left";
+        public string LinkTarget { get; set; } = "WebView";
+        public string PdfViewMode { get; set; } = "Continuous";
     }
 
     public sealed class ShibbolethAuthResult

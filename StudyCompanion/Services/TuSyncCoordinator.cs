@@ -26,6 +26,7 @@ namespace StudyCompanion.Services
         public EctsService Ects => _ects;
         public string AppDataDirectory => _store.AppDataDirectory;
         public string DownloadsDirectory => _store.DownloadsDirectory;
+        public string WebViewDataDirectory => _store.WebViewDataDirectory;
 
         public sealed record LoginResult(
             bool Success,
@@ -151,7 +152,7 @@ namespace StudyCompanion.Services
             Dictionary<string, int> progressMap = await _store.LoadAssignmentProgressAsync().ConfigureAwait(false);
 
             Task<IsisService.IsisFetchResult> isisTask = _isis.FetchIsisDataAsync(currentSemester, _store.DownloadsDirectory, ct);
-            Task<MosesService.MosesFetchResult> mosesTask = _moses.FetchMosesDataAsync(currentSemester, ct);
+            Task<MosesService.MosesFetchResult> mosesTask = _moses.FetchMosesDataAsync(currentSemester, creds.MosesIcsUrl, ct);
             bool canFetchMail = !string.IsNullOrWhiteSpace(creds.Username) && !string.IsNullOrWhiteSpace(creds.Password);
             Task<WebmailService.WebmailFetchResult>? mailTask = canFetchMail
                 ? _webmail.FetchInboxSummaryAsync(creds.Username, creds.Password, 20, ct)
@@ -189,16 +190,21 @@ namespace StudyCompanion.Services
 
             creds.DisplayName = displayName;
             creds.DetectedStudyProgram = studyProgram;
+            if (string.IsNullOrWhiteSpace(creds.MosesIcsUrl) && !string.IsNullOrWhiteSpace(mosesResult.DetectedIcsUrl))
+            {
+                creds.MosesIcsUrl = mosesResult.DetectedIcsUrl;
+            }
 
-            // Merge persisted assignment progress
+            // Merge persisted local completion state without overwriting ISIS IsSubmitted
             foreach (AssignmentItem a in isisResult.Assignments)
             {
                 if (progressMap.TryGetValue(a.Id, out int savedPct))
                 {
                     a.ProgressPercent = Math.Clamp(savedPct, 0, 100);
-                    a.IsSubmitted = savedPct >= 100;
-                    a.StatusText = savedPct >= 100 ? "Abgeschlossen"
-                        : savedPct > 0 ? $"In Bearbeitung ({savedPct}%)"
+                    a.IsCompleted = a.ProgressPercent >= 100;
+                    a.StatusText = a.IsSubmitted ? "Abgegeben"
+                        : a.IsCompleted ? "Erledigt"
+                        : a.ProgressPercent > 0 ? $"In Bearbeitung ({a.ProgressPercent}%)"
                         : "Offen";
                 }
             }
@@ -280,21 +286,114 @@ namespace StudyCompanion.Services
 
         public UiPreferences LoadUiPreferencesSync() => _store.LoadUiPreferencesSync();
 
-        public async Task SaveUiPreferencesAsync(string theme, string navigationMode)
+        public async Task SaveUiPreferencesAsync(
+            string theme,
+            string navigationMode,
+            string? linkTarget = null,
+            string? pdfViewMode = null)
         {
+            string effectiveLinkTarget = string.IsNullOrWhiteSpace(linkTarget)
+                ? (_currentCredentials?.PreferredLinkTarget ?? LoadUiPreferencesSync().LinkTarget)
+                : linkTarget;
+            string effectivePdfViewMode = string.IsNullOrWhiteSpace(pdfViewMode)
+                ? (_currentCredentials?.PreferredPdfViewMode ?? LoadUiPreferencesSync().PdfViewMode)
+                : pdfViewMode;
+
             UiPreferences prefs = new()
             {
                 Theme = string.IsNullOrWhiteSpace(theme) ? "Default" : theme,
-                NavigationMode = string.IsNullOrWhiteSpace(navigationMode) ? "Left" : navigationMode
+                NavigationMode = string.IsNullOrWhiteSpace(navigationMode) ? "Left" : navigationMode,
+                LinkTarget = string.IsNullOrWhiteSpace(effectiveLinkTarget) ? "WebView" : effectiveLinkTarget,
+                PdfViewMode = string.IsNullOrWhiteSpace(effectivePdfViewMode) ? "Continuous" : effectivePdfViewMode
             };
             await _store.SaveUiPreferencesAsync(prefs).ConfigureAwait(false);
 
             if (_currentCredentials is null) return;
             _currentCredentials.PreferredTheme = prefs.Theme;
             _currentCredentials.PreferredNavigationMode = prefs.NavigationMode;
+            _currentCredentials.PreferredLinkTarget = prefs.LinkTarget;
+            _currentCredentials.PreferredPdfViewMode = prefs.PdfViewMode;
             if (_currentCredentials.RememberCredentials)
             {
                 await _store.SaveCredentialsAsync(_currentCredentials).ConfigureAwait(false);
+            }
+        }
+
+        public Task SetAssignmentCompletedAsync(string assignmentId, bool completed)
+        {
+            return SaveAssignmentProgressAsync(assignmentId, completed ? 100 : 0);
+        }
+
+        public string GetMosesIcsUrl() => _currentCredentials?.MosesIcsUrl ?? string.Empty;
+
+        public async Task<(bool Success, string Message)> SaveAndLoadMosesIcsUrlAsync(string? rawUrl, CancellationToken ct = default)
+        {
+            if (_currentCredentials is null)
+            {
+                return (false, "Bitte zuerst anmelden.");
+            }
+
+            if (string.IsNullOrWhiteSpace(rawUrl))
+            {
+                _currentCredentials.MosesIcsUrl = string.Empty;
+                if (_currentCredentials.RememberCredentials)
+                {
+                    await _store.SaveCredentialsAsync(_currentCredentials).ConfigureAwait(false);
+                }
+
+                await SyncAllAsync(ct).ConfigureAwait(false);
+                return (true, "ICS-Link entfernt.");
+            }
+
+            string normalized = MosesService.NormalizeIcsUrl(rawUrl);
+            if (string.IsNullOrWhiteSpace(normalized))
+            {
+                return (false, "Bitte eine gültige http(s):// oder webcal:// Adresse eingeben.");
+            }
+
+            _currentCredentials.MosesIcsUrl = normalized;
+            if (_currentCredentials.RememberCredentials)
+            {
+                await _store.SaveCredentialsAsync(_currentCredentials).ConfigureAwait(false);
+            }
+
+            TuDashboardData data = await SyncAllAsync(ct).ConfigureAwait(false);
+            return (true, data.Timetable.Count > 0
+                ? $"{data.Timetable.Count} Termine geladen."
+                : "Link gespeichert, aber es wurden keine Termine gefunden.");
+        }
+
+        public async Task<List<StoredCookie>> GetActiveCookiesForWebViewAsync()
+        {
+            List<StoredCookie> live = _auth.ExportCookies();
+            List<StoredCookie> persisted = await _store.LoadCookiesAsync().ConfigureAwait(false);
+
+            List<StoredCookie> merged = new();
+            HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+
+            foreach (StoredCookie c in live.Concat(persisted))
+            {
+                string key = $"{c.Domain}|{c.Path}|{c.Name}";
+                if (seen.Add(key))
+                {
+                    merged.Add(c);
+                }
+            }
+
+            return merged;
+        }
+
+        public async Task SyncCookiesFromWebViewAsync(IReadOnlyCollection<StoredCookie> webViewCookies)
+        {
+            if (webViewCookies is null || webViewCookies.Count == 0)
+            {
+                return;
+            }
+
+            _auth.ImportCookies(webViewCookies);
+            if (_currentCredentials?.RememberCredentials == true)
+            {
+                await _store.SaveCookiesAsync(_auth.ExportCookies()).ConfigureAwait(false);
             }
         }
 
@@ -304,8 +403,9 @@ namespace StudyCompanion.Services
             if (item is not null)
             {
                 item.ProgressPercent = Math.Clamp(percent, 0, 100);
-                item.IsSubmitted = item.ProgressPercent >= 100;
-                item.StatusText = item.ProgressPercent >= 100 ? "Abgeschlossen"
+                item.IsCompleted = item.ProgressPercent >= 100;
+                item.StatusText = item.IsSubmitted ? "Abgegeben"
+                    : item.IsCompleted ? "Erledigt"
                     : item.ProgressPercent > 0 ? $"In Bearbeitung ({item.ProgressPercent}%)"
                     : "Offen";
             }
